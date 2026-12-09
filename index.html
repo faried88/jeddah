@@ -59,6 +59,7 @@
   .pform .hint{color:var(--muted)}
   .upbox{display:grid;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
   td.pname{font-weight:600}
+  table.prev td{padding:6px 8px;font-size:13px}
   tr.off td{opacity:.45}
   tr.off td.acts{opacity:1}
   td.acts{display:flex;gap:8px;align-items:center}
@@ -320,24 +321,54 @@ function prosView(){
 function upPreview(){
   const have = new Set(D.roster.map(p => p.name.trim().toLowerCase()));
   const nNew = UP.rows.filter(r => !have.has(r.name.trim().toLowerCase())).length;
-  return `<div class="upbox"><b>${esc(UP.file)}</b> · ${UP.rows.length} بروموتر: ${nNew} جديد، ${UP.rows.length - nNew} هيتحدث
-    ${UP.err ? `<div class="err">${esc(UP.err)}</div>` : ''}
+  const list = UP.rows.slice(0, 50).map(r => `<tr><td>${esc(r.city || svCityOf(r.sv))}</td><td>${esc(PCODE[r.proj] || r.proj)}${r.guess ? ' *' : ''}</td><td>${esc(r.sv)}</td><td>${esc(r.name)}${have.has(r.name.toLowerCase()) ? '' : ' 🆕'}</td><td>${esc(r.tab)}</td></tr>`).join('');
+  return `<div class="upbox"><b>${esc(UP.file)}</b><div>${UP.rows.length} بروموتر: ${nNew} جديد، ${UP.rows.length - nNew} هيتحدث</div>
+    ${UP.rows.length ? `<div style="overflow:auto"><table class="adm prev" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th></tr></thead><tbody>${list}</tbody></table></div>` : ''}
+    ${UP.rows.some(r => r.guess) ? '<small class="hint">* المشروع مش مكتوب في الملف، فاتحدد من البروموتر نفسه لو موجود، أو من فريق المشرف.</small>' : ''}
+    ${UP.err ? `<div class="err">${UP.err.split('\n').map(esc).join('<br>')}</div>` : ''}
     <button class="primary" data-act="pro-upload" ${UP.rows.length ? '' : 'disabled'}>⬆ رفع وحفظ (${UP.rows.length})</button></div>`;
 }
 async function readUp(f){
   if (!f) return;
   try {
     const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
-    const a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false});
-    const hi = a.findIndex(r => r.some(x => /^promoter/i.test(String(x).trim())));
-    if (hi < 0) { UP = {file: f.name, rows: [], err: 'مش لاقي عمود Promoter في أول شيت'}; render(); return; }
-    const h = a[hi].map(x => String(x).trim().toLowerCase());
-    const ix = re => h.findIndex(x => re.test(x));
-    const c = {city: ix(/^city/), proj: ix(/^project/), sv: ix(/^sv|supervisor/), name: ix(/^promoter/), tab: ix(/^tablet/), ar: ix(/arabic/)};
-    const miss = ['proj', 'sv', 'tab'].filter(k => c[k] < 0);
-    const rows = a.slice(hi + 1).map(r => ({city: c.city < 0 ? '' : r[c.city], proj: r[c.proj] || '', sv: r[c.sv] || '', name: String(r[c.name] || '').trim(), tab: r[c.tab] || '', ar: c.ar < 0 ? '' : r[c.ar]})).filter(r => r.name);
-    UP = {file: f.name, rows, err: miss.length ? 'أعمدة ناقصة: ' + miss.map(k => ({proj: 'Project', sv: 'SV', tab: 'Tablet #'})[k]).join('، ') : ''};
-    if (miss.length) UP.rows = [];
+    const a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false}).map(r => r.map(x => String(x).replace(/\s+/g, ' ').trim())).filter(r => r.some(x => x));
+    const svMap = new Map(D.svs.map(s => [s.sv.toLowerCase(), s.sv]));
+    const isTab = x => /^t(ablet)?\s*#?\s*\d+$/i.test(x);
+    const isProj = x => /^(dvd|davidoff|west|dp|dp activation)$/i.test(x);
+    const isCity = x => CITIES.some(c => c.toLowerCase() === x.toLowerCase()) || /^(jazan|khamis|khamis mushait|taif|jeddah|riyadh|dammam|dmm)$/i.test(x);
+    const projName = x => { const k = String(x || '').toUpperCase(); return k === 'DVD' || k === 'DAVIDOFF' ? 'Davidoff' : k === 'WEST' ? 'West' : k === 'DP' || k === 'DP ACTIVATION' ? 'DP Activation' : ''; };
+    const tabName = x => { const m = String(x || '').match(/(\d+)/); return m ? 'TABLET ' + m[1] : ''; };
+    const byName = n => D.roster.find(p => p.name.toLowerCase() === n.toLowerCase());
+    const projFor = (name, sv) => { const p = byName(name); if (p) return p.proj; const t = D.roster.filter(x => x.sv === sv && x.active !== false); if (!t.length) return ''; const c = {}; t.forEach(x => { c[x.proj] = (c[x.proj] || 0) + 1; }); return Object.keys(c).sort((x, y) => c[y] - c[x])[0]; };
+    const rows = [], errs = [];
+    const push = (o, line) => {
+      o.sv = svMap.get(o.sv.toLowerCase()) || o.sv; o.proj = projName(o.proj); o.tab = tabName(o.tab);
+      if (!o.name) return;
+      if (!o.sv) { errs.push(`سطر ${line}: ${o.name} — مفيش مشرف`); return; }
+      if (!o.proj) { o.proj = projFor(o.name, o.sv); o.guess = true; }
+      if (!o.proj) { errs.push(`سطر ${line}: ${o.name} — مفيش مشروع ومش عارف أحدده`); return; }
+      rows.push(o);
+    };
+    const hi = a.findIndex(r => r.some(x => /^promoter/i.test(x)));
+    if (hi >= 0) {
+      const h = a[hi].map(x => x.toLowerCase()), ix = re => h.findIndex(x => re.test(x));
+      const c = {city: ix(/^city/), proj: ix(/^project/), sv: ix(/^sv|supervisor/), name: ix(/^promoter/), tab: ix(/^tablet/), ar: ix(/arabic/)};
+      const g = (r, k) => c[k] < 0 ? '' : (r[c[k]] || '');
+      if (c.sv < 0) errs.push('مفيش عمود SV');
+      else a.slice(hi + 1).forEach((r, n) => push({city: g(r, 'city'), proj: g(r, 'proj'), sv: g(r, 'sv'), name: g(r, 'name'), tab: g(r, 'tab'), ar: g(r, 'ar')}, hi + n + 2));
+    } else {
+      a.forEach((r, n) => {
+        const o = {city: '', proj: '', sv: '', name: '', tab: '', ar: ''}, rest = [];
+        r.filter(x => x).forEach(x => { if (!o.tab && isTab(x)) o.tab = x; else if (!o.proj && isProj(x)) o.proj = x; else if (!o.city && isCity(x)) o.city = x; else rest.push(x); });
+        const si = rest.findIndex(x => svMap.has(x.toLowerCase()));
+        if (si >= 0) { o.sv = rest[si]; rest.splice(si, 1); o.name = rest[0] || ''; }
+        else if (rest.length >= 2) { o.sv = rest[0]; o.name = rest[1]; }
+        else { o.name = rest[0] || ''; }
+        push(o, n + 1);
+      });
+    }
+    UP = {file: f.name, rows, err: errs.join('\n')};
   } catch (e) { UP = {file: f.name, rows: [], err: 'الملف مش مقروء'}; }
   render();
 }
