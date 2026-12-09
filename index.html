@@ -45,6 +45,15 @@
   #busy{position:fixed;top:0;left:0;right:0;height:3px;background:var(--pri);z-index:70;display:none;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.3}}
   .center{text-align:center;padding:60px 0;color:var(--muted)}
+  table.adm td{white-space:nowrap;padding:6px}
+  .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
+  .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
+  .addrow td{background:#fafbfc}
+  .seg{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:4px 8px;font-size:12px;cursor:pointer;color:var(--muted)}
+  .seg button+button{border-inline-start:1px solid var(--line)}
+  .seg button.on{background:var(--pri);color:#fff;font-weight:600}
+  .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -69,7 +78,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const st = t => t ? 'T' + String(t).replace(/^TABLET\s*/i, '') : '—';
 const today = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'});
 const PCODE = {'Davidoff': 'DVD', 'West': 'WEST', 'DP Activation': 'DP'};
-let MODE = 'sv', TOKEN = null, SVLIST = [], pickSv = null, err = '', D = null, sel = null, DATE = today();
+const PROJS = ['Davidoff', 'West', 'DP Activation'];
+const CITY_AR = {'Jeddah': 'جدة'};
+const cityAr = c => CITY_AR[c] || c;
+const TABS = Array.from({length: 300}, (_, i) => 'TABLET ' + (i + 1));
+const COLORS = ['FDE2E4', 'E2ECE9', 'DCEBFA', 'FFF1D6', 'EADCF5', 'DFF3E3', 'FCE7D2', 'E3E7F7', 'F9DDEB', 'E6F4F1', 'F3EBD8', 'E8E1F2', 'D9F0F7', 'F6E3D9', 'E4EFD9'];
+let PSEL = {};
+let MODE = 'sv', TOKEN = null, SVLIST = [], pickCity = null, pickSv = null, err = '', D = null, sel = null, DATE = today(), CHOOSE = false;
 const tokKey = () => 'att_tok_' + MODE;
 const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem(tokKey(), t) : localStorage.removeItem(tokKey()); } catch (e) {} };
 
@@ -83,25 +98,43 @@ function call(fn, ...args){
 function toast(msg){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
 
 async function load(ids){
-  const r = MODE === 'admin' ? await call('sAdmin', TOKEN, DATE) : await call('sSv', TOKEN, DATE, ids || null);
+  const r = MODE === 'admin' ? await call('sAdmin', TOKEN, DATE) : await call('sSv', TOKEN, DATE, ids || null, ids ? PSEL : null);
   if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } toast(r.error); return; }
   D = r; sel = MODE === 'sv' ? new Set(r.picked) : null;
+  if (MODE === 'sv') { PSEL = {}; r.team.forEach(p => { PSEL[p.id] = (r.projs && r.projs[p.id]) || p.proj; }); }
   if (ids) toast('تم الحفظ');
   render();
 }
+async function rowOp(op, key, patch){
+  const r = await call('sAdminRow', TOKEN, DATE, op, key, patch);
+  if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } toast(r.error); return; }
+  await load();
+}
 
+/* ---------- login ---------- */
 function loginView(){
   if (MODE === 'admin' || pickSv) {
     const s = SVLIST.find(x => x.sv === pickSv);
-    return `<div class="phone">${pickSv ? '<button class="back" data-act="back">→ رجوع</button>' : ''}
+    return `<div class="phone">${pickSv ? '<button class="back" data-act="back-sv">→ رجوع</button>' : ''}
       <h1>${MODE === 'admin' ? 'الإدارة' : esc(s ? (s.ar || s.sv) : '')}</h1>
       <div class="card"><input id="f-pass" type="password" class="inp" placeholder="كلمة المرور" autocomplete="current-password">
       <div class="err">${esc(err)}</div><button class="primary" data-act="login">دخول</button></div></div>`;
   }
-  return `<div class="phone"><h1>اختر اسمك</h1>
-    ${SVLIST.map(s => `<button class="big-btn" data-act="pick" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>‹</span></button>`).join('')}</div>`;
+  if (!pickCity) {
+    const cities = [...new Set(SVLIST.map(s => s.city || 'Jeddah'))];
+    return `<div class="phone"><h1>اختر المدينة</h1>
+      ${cities.map(c => `<button class="big-btn" data-act="city" data-c="${esc(c)}"><span>${esc(cityAr(c))}<small>${esc(c)}</small></span><span>‹</span></button>`).join('')}</div>`;
+  }
+  return `<div class="phone"><button class="back" data-act="back-city">→ رجوع</button><h1>اختر اسمك</h1>
+    ${SVLIST.filter(s => (s.city || 'Jeddah') === pickCity).map(s => `<button class="big-btn" data-act="pick" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>‹</span></button>`).join('')}</div>`;
 }
 
+/* ---------- supervisor ---------- */
+const svAr = sv => { const s = (D && D.svList || []).find(x => x.sv === sv); return s ? (s.ar || s.sv) : sv; };
+function chooseView(){
+  return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>اختر الفريق</h1>
+    ${D.svList.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>${s.sv === D.teamSv ? '✓' : '‹'}</span></button>`).join('')}</div>`;
+}
 function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
   return `<div class="phone"><div class="top"><h1>${esc(D.ar || D.sv)}</h1><button class="ghost" data-act="logout">خروج</button></div>
@@ -111,29 +144,45 @@ function svView(){
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
       <div class="chk ${sel.has(p.id) ? 'on' : ''}">✓</div>
-      <div class="grow"><div class="name">${esc(p.ar || p.name)}</div><div class="en">${esc(p.name)}</div></div>
-      <span class="tab">${esc(st(p.tab))}</span></div>`).join('') || '<p style="color:#6b7385;text-align:center">لا يوجد بروموترز</p>'}
+      <div class="grow name">${esc(p.ar || p.name)}</div>
+      <div class="seg">${PROJS.map(x => `<button class="${x === PSEL[p.id] ? 'on' : ''}" data-act="sproj" data-id="${esc(p.id)}" data-p="${esc(x)}">${PCODE[x]}</button>`).join('')}</div></div>`).join('') || '<p style="color:#6b7385;text-align:center">لا يوجد بروموترز</p>'}
     </div>
     <button class="primary" data-act="save">حفظ (${n})</button></div>`;
 }
 
+/* ---------- admin ---------- */
+const svColor = () => { const m = {}; D.svs.forEach((s, i) => { m[s.sv] = COLORS[i % COLORS.length]; }); return m; };
+const opt = (val, label, cur) => `<option value="${esc(val)}" ${val === cur ? 'selected' : ''}>${esc(label)}</option>`;
 function adminView(){
-  const sent = D.svs.filter(s => s.saved).length;
+  const sent = D.svs.filter(s => s.saved).length, col = svColor();
+  const svOpts = cur => D.svs.map(s => opt(s.sv, s.sv, cur)).join('');
+  const proOpts = cur => {
+    let h = '';
+    D.svs.forEach(s => { const ps = D.roster.filter(p => p.sv === s.sv); if (ps.length) h += `<optgroup label="${esc(s.sv)}">` + ps.map(p => opt(p.id, p.name, cur)).join('') + '</optgroup>'; });
+    const other = D.roster.filter(p => !D.svs.some(s => s.sv === p.sv));
+    if (other.length) h += '<optgroup label="—">' + other.map(p => opt(p.id, p.name, cur)).join('') + '</optgroup>';
+    return h;
+  };
+  const tabOpts = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
+  const rows = D.rows.map(r => { const k = `data-sv="${esc(r.sv)}" data-pid="${esc(r.pid)}"`;
+    return `<tr style="background:#${col[r.sv] || 'ffffff'}">
+      <td>${esc(r.city)}</td>
+      <td><select data-f="proj" ${k}>${PROJS.map(p => opt(p, PCODE[p], r.proj)).join('')}</select></td>
+      <td><select data-f="sv" ${k}>${svOpts(r.sv)}</select></td>
+      <td><select data-f="pid" ${k}>${proOpts(r.pid)}</select></td>
+      <td><select data-f="tab" ${k}>${tabOpts(r.tab)}</select></td>
+      <td><button class="x" data-act="del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
   return `<div class="top"><h1>الحضور</h1><button class="ghost" data-act="refresh">↻</button><button class="ghost" data-act="logout">خروج</button></div>
     <input type="date" class="date" id="f-date" value="${esc(DATE)}" style="max-width:320px">
     <div class="card"><div style="margin-bottom:10px">${sent} من ${D.svs.length} مشرفين · ${D.rows.length} بروموتر</div>
       <div class="pills">${D.svs.map(s => s.saved ? `<span class="pill sent">✓ ${esc(s.ar || s.sv)} · ${s.n}</span>` : `<span class="pill wait">⏳ ${esc(s.ar || s.sv)}</span>`).join('')}</div></div>
     <button class="primary" data-act="excel" ${D.rows.length ? '' : 'disabled'} style="max-width:320px;margin-bottom:14px">⬇ تحميل Excel</button>
-    <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Project</th><th>City</th><th>SV</th><th>Promoter</th><th>Tablet #</th></tr></thead><tbody>
-    ${D.rows.map(r => `<tr><td>${esc(PCODE[r.proj] || r.proj)}</td><td>${esc(r.city)}</td><td>${esc(r.sv)}</td><td>${esc(r.promoter)}</td><td>${esc(r.tab)}</td></tr>`).join('')}
+    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>
+    ${rows}
+    <tr class="addrow"><td></td><td></td><td><select id="a-sv"><option value="">المشرف…</option>${svOpts('')}</select></td>
+      <td><select id="a-pid"><option value="">البروموتر…</option>${proOpts('')}</select></td>
+      <td colspan="2"><button class="ghost" data-act="add">＋ إضافة</button></td></tr>
     </tbody></table></div>`;
-}
-
-let CHOOSE = false;
-const svAr = sv => { const s = (D && D.svList || []).find(x => x.sv === sv); return s ? (s.ar || s.sv) : sv; };
-function chooseView(){
-  return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>اختر الفريق</h1>
-    ${D.svList.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>${s.sv === D.teamSv ? '✓' : '‹'}</span></button>`).join('')}</div>`;
 }
 
 function render(){
@@ -142,21 +191,30 @@ function render(){
   app.innerHTML = MODE === 'admin' ? adminView() : (CHOOSE ? chooseView() : svView());
 }
 
+/* ---------- excel ---------- */
 function excel(){
-  const aoa = [['Project', 'City', 'SV', 'Promoter', 'Tablet #']].concat(D.rows.map(r => [PCODE[r.proj] || r.proj, r.city, r.sv, r.promoter, r.tab]));
+  const col = svColor();
+  const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'];
+  const aoa = [head].concat(D.rows.map(r => [r.city, PCODE[r.proj] || r.proj, r.sv, r.promoter, r.tab]));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{wch: 10}, {wch: 10}, {wch: 24}, {wch: 30}, {wch: 12}];
+  ws['!cols'] = [{wch: 10}, {wch: 9}, {wch: 24}, {wch: 32}, {wch: 13}];
+  const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
+  head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
+  D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
   const [y, m, d] = DATE.split('-');
-  XLSX.writeFile(wb, `${D.city} Attendance ${d}-${m}-${y}.xlsx`);
+  XLSX.writeFile(wb, `Attendance ${d}-${m}-${y}.xlsx`);
 }
 
+/* ---------- events ---------- */
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act;
+  if (act === 'city') { pickCity = el.dataset.c; render(); }
+  if (act === 'back-city') { pickCity = null; render(); }
   if (act === 'pick') { pickSv = el.dataset.sv; err = ''; render(); setTimeout(() => document.getElementById('f-pass')?.focus(), 50); }
-  if (act === 'back') { pickSv = null; err = ''; render(); }
+  if (act === 'back-sv') { pickSv = null; err = ''; render(); }
   if (act === 'login') {
     const r = await call('sLogin', MODE, pickSv, document.getElementById('f-pass').value);
     if (r.error) { err = r.error; render(); return; }
@@ -164,14 +222,27 @@ document.addEventListener('click', async e => {
   }
   if (act === 'logout') { call('logout', TOKEN); saveTok(null); D = null; pickSv = null; CHOOSE = false; render(); }
   if (act === 'refresh') load();
+  if (act === 'sproj') { PSEL[el.dataset.id] = el.dataset.p; sel.add(el.dataset.id); render(); return; }
   if (act === 'toggle') { const id = el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   if (act === 'save') load(Array.from(sel));
   if (act === 'team') { CHOOSE = true; render(); }
   if (act === 'team-back') { CHOOSE = false; render(); }
   if (act === 'pickteam') { const r = await call('sPickTeam', TOKEN, el.dataset.sv); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم تغيير الفريق'); }
+  if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid}); }
+  if (act === 'add') {
+    const pid = document.getElementById('a-pid').value, sv = document.getElementById('a-sv').value;
+    if (!pid) { toast('اختر البروموتر'); return; }
+    rowOp('add', null, {pid, sv});
+  }
   if (act === 'excel') excel();
 });
-document.addEventListener('change', e => { if (e.target.id === 'f-date' && e.target.value) { DATE = e.target.value; load(); } });
+function confirmDel(el){ return el.dataset.armed === '1' || (el.dataset.armed = '1', el.textContent = 'حذف؟', setTimeout(() => { el.dataset.armed = ''; el.textContent = '✕'; }, 3000), false); }
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'f-date' && el.value) { DATE = el.value; load(); return; }
+  const f = el.dataset && el.dataset.f;
+  if (f) rowOp('edit', {sv: el.dataset.sv, pid: el.dataset.pid}, {[f]: el.value});
+});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-pass') document.querySelector('[data-act="login"]').click(); });
 
 google.script.url.getLocation(loc => {
@@ -181,6 +252,6 @@ google.script.url.getLocation(loc => {
     .withFailureHandler(e => { document.getElementById('app').innerHTML = `<div class="center">${esc(e.message || 'خطأ')}</div>`; }).boot();
 });
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </body>
 </html>
