@@ -99,7 +99,10 @@ const st = t => t ? 'T' + String(t).replace(/^TABLET\s*/i, '') : '—';
 const today = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'});
 const PCODE = {'Davidoff': 'DVD', 'West': 'WEST', 'DP Activation': 'DP'};
 const PROJS = ['Davidoff', 'West', 'DP Activation'];
-const CITY_AR = {'Jeddah': 'جدة'};
+const CITIES = ['Jeddah', 'Jizan', 'Khamis Mushit', 'Taif'];
+const CITY_AR = {'Jeddah': 'جدة', 'Jizan': 'جيزان', 'Khamis Mushit': 'خميس مشيط', 'Taif': 'الطائف'};
+const cityIdx = c => { const i = CITIES.indexOf(c); return i < 0 ? 99 : i; };
+const cityOpts = cur => (cur && !CITIES.includes(cur) ? opt(cur, cur, cur) : '') + CITIES.map(c => opt(c, c, cur)).join('');
 const cityAr = c => CITY_AR[c] || c;
 const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const dayAr = d => { const [y, m, dd] = String(d).split('-').map(Number); return y ? DAYS_AR[new Date(y, m - 1, dd).getDay()] : ''; };
@@ -143,12 +146,12 @@ function loginView(){
       <div class="err">${esc(err)}</div><button class="primary" data-act="login">دخول</button></div></div>`;
   }
   if (!pickCity) {
-    const cities = [...new Set(SVLIST.map(s => s.city || 'Jeddah'))];
+    const cities = [...new Set(CITIES.concat(SVLIST.map(s => s.city || 'Jeddah')))];
     return `<div class="phone"><h1>اختر المدينة</h1>
       ${cities.map(c => `<button class="big-btn" data-act="city" data-c="${esc(c)}"><span>${esc(cityAr(c))}<small>${esc(c)}</small></span><span>‹</span></button>`).join('')}</div>`;
   }
   return `<div class="phone"><button class="back" data-act="back-city">→ رجوع</button><h1>اختر اسمك</h1>
-    ${SVLIST.filter(s => (s.city || 'Jeddah') === pickCity).map(s => `<button class="big-btn" data-act="pick" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>‹</span></button>`).join('')}</div>`;
+    ${SVLIST.some(s => (s.city || 'Jeddah') === pickCity) ? '' : '<div class="card">لا يوجد مشرفين في المدينة دي لسه</div>'}${SVLIST.filter(s => (s.city || 'Jeddah') === pickCity).map(s => `<button class="big-btn" data-act="pick" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>‹</span></button>`).join('')}</div>`;
 }
 
 /* ---------- supervisor ---------- */
@@ -177,6 +180,7 @@ function svView(){
 const svColor = () => { const m = {}; D.svs.forEach((s, i) => { m[s.sv] = COLORS[i % COLORS.length]; }); return m; };
 const opt = (val, label, cur) => `<option value="${esc(val)}" ${val === cur ? 'selected' : ''}>${esc(label)}</option>`;
 function attView(){
+  sortRows();
   const sent = D.svs.filter(s => s.saved).length, col = svColor();
   const svOpts = cur => D.svs.map(s => opt(s.sv, s.sv, cur)).join('');
   const proOpts = cur => {
@@ -213,9 +217,9 @@ function adminView(){
 }
 function svsView(){
   return `<div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
-    ${D.svs.map(s => `<tr><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><input class="cell" data-k="city" value="${esc(s.city)}"></td><td>${s.team || 0}</td>
+    ${D.svs.map(s => `<tr><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
       <td><button class="ghost" data-act="sv-save" data-old="${esc(s.sv)}">حفظ</button> <select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
-    <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><input class="cell" id="n-city" value="Jeddah"></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
+    <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><select class="cell" id="n-city">${cityOpts('Jeddah')}</select></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
     </tbody></table></div>`;
 }
 async function svOp(op, d){
@@ -231,7 +235,11 @@ function render(){
 }
 
 /* ---------- excel ---------- */
+const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
+const projRank = r => r.city === 'Jeddah' ? 0 : (PRANK[r.proj] ?? 3);
+function sortRows(){ D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || projRank(a[0]) - projRank(b[0]) || a[1] - b[1]).map(x => x[0]); }
 function excel(){
+  sortRows();
   const col = svColor();
   const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'];
   const aoa = [head].concat(D.rows.map(r => [r.city, PCODE[r.proj] || r.proj, r.sv, r.promoter, r.tab]));
