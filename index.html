@@ -149,8 +149,8 @@ let TOKEN = null, ST = null, MODE = 'sv', SVLIST = [];
 const UI = {svScreen:'home', adminTab:'dist', asSv:null, date:null, loginSv:null, showPin:{}};
 let pinBuf = '', loginErr = '', draft = null, pendingYes = null;
 
-try { TOKEN = localStorage.getItem('dist_tok'); } catch (e) {}
-const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem('dist_tok', t) : localStorage.removeItem('dist_tok'); } catch (e) {} };
+const tokKey = () => 'dist_tok_' + MODE;
+const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem(tokKey(), t) : localStorage.removeItem(tokKey()); } catch (e) {} };
 
 let busyN = 0;
 function busy(on){ busyN += on ? 1 : -1; document.getElementById('busy').style.display = busyN > 0 ? 'block' : 'none'; }
@@ -543,6 +543,7 @@ setInterval(() => {
 /* ---------- start ---------- */
 google.script.url.getLocation(loc => {
   MODE = loc.parameter && (loc.parameter.a || loc.parameter.admin) ? 'admin' : 'sv';
+  try { TOKEN = localStorage.getItem(tokKey()); } catch (e) {}
   google.script.run.withSuccessHandler(list => { SVLIST = list || [];
     if (TOKEN) refresh(); else render(); })
     .withFailureHandler(e => { document.getElementById('app').innerHTML = `<div class="center">${esc(e.message || 'خطأ')}</div>`; }).boot();
