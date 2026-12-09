@@ -59,6 +59,14 @@
   .pform .hint{color:var(--muted)}
   .upbox{display:grid;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
   td.pname{font-weight:600}
+  tr.off td{opacity:.45}
+  tr.off td.acts{opacity:1}
+  td.acts{display:flex;gap:8px;align-items:center}
+  .tog{width:42px;height:24px;border-radius:12px;border:0;background:#c9ced6;position:relative;cursor:pointer;flex:none;padding:0}
+  .tog i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+  .tog.on{background:var(--pri)}
+  .tog.on i{left:21px}
+  .tog.chg{outline:2px solid #e8a400;outline-offset:2px}
   .adm input.cell.chg,.adm select.cell.chg{border:2px solid #e8a400;background:#fff7e0}
   .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
   .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
@@ -213,8 +221,8 @@ function attView(){
   const svOpts = cur => D.svs.map(s => opt(s.sv, s.sv, cur)).join('');
   const proOpts = cur => {
     let h = '';
-    D.svs.forEach(s => { const ps = D.roster.filter(p => p.sv === s.sv); if (ps.length) h += `<optgroup label="${esc(s.sv)}">` + ps.map(p => opt(p.id, p.name, cur)).join('') + '</optgroup>'; });
-    const other = D.roster.filter(p => !D.svs.some(s => s.sv === p.sv));
+    D.svs.forEach(s => { const ps = D.roster.filter(p => p.sv === s.sv && (p.active !== false || p.id === cur)); if (ps.length) h += `<optgroup label="${esc(s.sv)}">` + ps.map(p => opt(p.id, p.name, cur)).join('') + '</optgroup>'; });
+    const other = D.roster.filter(p => (p.active !== false || p.id === cur) && !D.svs.some(s => s.sv === p.sv));
     if (other.length) h += '<optgroup label="—">' + other.map(p => opt(p.id, p.name, cur)).join('') + '</optgroup>';
     return h;
   };
@@ -283,12 +291,13 @@ function prosList(){
 function prosView(){
   const col = svColor(), nP = Object.keys(PPEND).length, list = prosList();
   const rows = list.map(p => { const pv = PPEND[p.id] || {}, v = f => f in pv ? pv[f] : p[f], c = f => f in pv ? 'class="chg"' : '', k = `data-id="${esc(p.id)}"`;
-    return `<tr style="background:#${col[p.sv] || 'ffffff'}"><td>${esc(svCityOf(v('sv')))}</td>
+    const on = 'active' in pv ? pv.active : p.active !== false;
+    return `<tr class="${on ? '' : 'off'}" style="background:#${col[p.sv] || 'ffffff'}"><td>${esc(svCityOf(v('sv')))}</td>
       <td><select data-pf="proj" ${c('proj')} ${k}>${PROJS.map(x => opt(x, PCODE[x], v('proj'))).join('')}</select></td>
       <td><select data-pf="sv" ${c('sv')} ${k}>${svGroupOpts(v('sv'))}</select></td>
       <td class="pname">${esc(p.name)}</td>
       <td><select data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
-      <td><button class="x" data-act="pro-del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
+      <td class="acts"><button class="tog ${on ? 'on' : ''} ${'active' in pv ? 'chg' : ''}" data-act="pro-tog" ${k} title="${on ? 'أكتف' : 'مش أكتف'}"><i></i></button><button class="x" data-act="pro-del" ${k} title="حذف نهائي">✕</button></td></tr>`; }).join('');
   const man = `<div class="card pform">
       <input id="p-name" class="inp" dir="ltr" placeholder="Promoter name (English)">
       <input id="p-ar" class="inp" dir="rtl" placeholder="الاسم بالعربي (اختياري)">
@@ -305,7 +314,7 @@ function prosView(){
       <small class="hint">لو البروموتر موجود قبل كده، بياناته (المشرف، المشروع، التابلت) بتتغير بالجديد. ولو المشرف مش موجود، بيتضاف بمدينته.</small></div>`;
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوي</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
-    <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>في تعديلات لسه متحفظتش</small>' : ''}<span class="cnt">${list.length} بروموتر</span></div>
+    <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>في تعديلات لسه متحفظتش</small>' : ''}<span class="cnt">${list.filter(p => p.active !== false).length} أكتف · ${list.filter(p => p.active === false).length} مش أكتف</span></div>
     <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function upPreview(){
@@ -428,6 +437,7 @@ document.addEventListener('click', async e => {
   if (act === 'pro-upload') proUpload();
   if (act === 'pro-tpl') proTpl();
   if (act === 'pro-save') proSave();
+  if (act === 'pro-tog') { const id = el.dataset.id, p = D.roster.find(x => x.id === id) || {}, pv = PPEND[id] = PPEND[id] || {}, cur = 'active' in pv ? pv.active : p.active !== false; if (!cur === (p.active !== false)) delete pv.active; else pv.active = !cur; if (!Object.keys(pv).length) delete PPEND[id]; render(); }
   if (act === 'pro-del') { if (confirmDel(el)) proCall('del', {id: el.dataset.id}).then(r => { if (r) { delete PPEND[el.dataset.id]; load(); toast('اتحذف'); } }); }
   if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
   if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
