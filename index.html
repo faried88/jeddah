@@ -55,6 +55,9 @@
   .seg button.on{background:var(--pri);color:#fff;font-weight:600}
   .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   tr.auto td{font-style:italic;opacity:.85}
+  .dateRow{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+  .dateRow .date{margin:0;flex:1;min-width:0}
+  .dayname{font-weight:600;font-size:18px;color:var(--pri);white-space:nowrap}
   #picker{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px}
   #pk-q{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:15px}
   #pk-list{max-height:280px;overflow:auto}
@@ -95,6 +98,8 @@ const PCODE = {'Davidoff': 'DVD', 'West': 'WEST', 'DP Activation': 'DP'};
 const PROJS = ['Davidoff', 'West', 'DP Activation'];
 const CITY_AR = {'Jeddah': 'جدة'};
 const cityAr = c => CITY_AR[c] || c;
+const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const dayAr = d => { const [y, m, dd] = String(d).split('-').map(Number); return y ? DAYS_AR[new Date(y, m - 1, dd).getDay()] : ''; };
 const TABS = Array.from({length: 300}, (_, i) => 'TABLET ' + (i + 1));
 const COLORS = ['FDE2E4', 'E2ECE9', 'DCEBFA', 'FFF1D6', 'EADCF5', 'DFF3E3', 'FCE7D2', 'E3E7F7', 'F9DDEB', 'E6F4F1', 'F3EBD8', 'E8E1F2', 'D9F0F7', 'F6E3D9', 'E4EFD9'];
 let PSEL = {}, ATAB = 'att';
@@ -151,8 +156,8 @@ function chooseView(){
 }
 function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
-  return `<div class="phone"><div class="top"><h1>${esc(D.ar || D.sv)}</h1><button class="ghost" data-act="logout">خروج</button></div>
-    <input type="date" class="date" id="f-date" value="${esc(DATE)}">
+  return `<div class="phone"><button class="back" data-act="sv-back">→ رجوع</button><div class="top"><h1>${esc(D.ar || D.sv)}</h1></div>
+    <div class="dateRow"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
     <div class="card" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b></div><button class="ghost" data-act="team">اختيار فريق آخر</button></div>
     ${D.saved ? `<div class="ok">✓ تم الحفظ لهذا اليوم الساعة ${esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
@@ -186,7 +191,7 @@ function attView(){
       <td><select data-f="pid" ${k}>${proOpts(r.pid)}</select></td>
       <td><select data-f="tab" ${k}>${tabOpts(r.tab)}</select></td>
       <td><button class="x" data-act="del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
-  return `<input type="date" class="date" id="f-date" value="${esc(DATE)}" style="max-width:320px">
+  return `<div class="dateRow" style="max-width:420px"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
     <div class="card"><div style="margin-bottom:10px">${sent} من ${D.svs.length} مشرفين · ${D.rows.length} بروموتر</div>
       <div class="pills">${D.svs.map(s => s.saved ? `<span class="pill sent">✓ ${esc(s.ar || s.sv)} · ${s.n}</span>` : `<span class="pill wait">⏳ ${esc(s.ar || s.sv)}</span>`).join('')}</div></div>
     <button class="primary" data-act="excel" ${D.rows.length ? '' : 'disabled'} style="max-width:320px;margin-bottom:14px">⬇ تحميل Excel</button>
@@ -251,6 +256,7 @@ document.addEventListener('click', async e => {
     err = ''; saveTok(r.token); load();
   }
   if (act === 'logout') { call('logout', TOKEN); saveTok(null); D = null; pickSv = null; CHOOSE = false; render(); }
+  if (act === 'sv-back') { const me = SVLIST.find(x => x.sv === D.sv); pickCity = me ? (me.city || 'Jeddah') : null; call('logout', TOKEN); saveTok(null); D = null; pickSv = null; CHOOSE = false; render(); return; }
   if (act === 'refresh') load();
   if (act === 'sproj') { PSEL[el.dataset.id] = el.dataset.p; sel.add(el.dataset.id); render(); return; }
   if (act === 'toggle') { const id = el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
