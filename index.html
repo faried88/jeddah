@@ -424,8 +424,8 @@ async function proSave(){
 }
 function proTpl(){
   const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'], col = svColor(), list = prosList();
-  const ws = XLSX.utils.aoa_to_sheet([head].concat(list.map(p => [p.city, PCODE[p.proj] || p.proj, p.sv, p.name, p.tab])));
-  ws['!cols'] = [{wch: 14}, {wch: 9}, {wch: 24}, {wch: 32}, {wch: 13}];
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(list.map(p => [p.city, p.proj, p.sv, p.name, p.tab])));
+  ws['!cols'] = [{wch: 14}, {wch: 14}, {wch: 24}, {wch: 32}, {wch: 13}];
   const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
   head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
   list.forEach((p, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[p.sv] || 'FFFFFF'}}, border}; }));
@@ -452,9 +452,9 @@ function excel(){
   sortRows();
   const col = svColor();
   const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'];
-  const aoa = [head].concat(D.rows.map(r => [r.city, PCODE[r.proj] || r.proj, r.sv, r.promoter, r.tab]));
+  const aoa = [head].concat(D.rows.map(r => [r.city, r.proj, r.sv, r.promoter, r.tab]));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{wch: 10}, {wch: 9}, {wch: 24}, {wch: 32}, {wch: 13}];
+  ws['!cols'] = [{wch: 14}, {wch: 14}, {wch: 24}, {wch: 32}, {wch: 13}];
   const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
   head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
   D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
