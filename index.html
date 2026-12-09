@@ -459,7 +459,9 @@ function render(){
 
 /* ---------- excel ---------- */
 const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
-const projRank = r => r.city === 'Jeddah' ? 0 : (PRANK[r.proj] ?? 3);
+const GIRLS_SV = 'Mashael Hamed';
+const isGirls = r => ((D.roster || []).find(p => p.id === (r.pid || r.id)) || {}).sv === GIRLS_SV;
+const projRank = r => (r.city === 'Jeddah' && isGirls(r) ? -10 : 0) + (PRANK[r.proj] ?? 3);
 function sortRows(){ D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || projRank(a[0]) - projRank(b[0]) || a[1] - b[1]).map(x => x[0]); }
 function excel(){
   sortRows();
