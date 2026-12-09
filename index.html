@@ -314,7 +314,7 @@ const svGroupOpts = cur => CITIES.concat([...new Set(D.svs.map(s => s.city || 'J
 const tabSel = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
 function prosList(){
   const ord = {}; D.svs.forEach((s, i) => { ord[s.sv] = i; });
-  return D.roster.map(p => ({...p, city: svCityOf(p.sv)})).sort((a, b) => cityIdx(a.city) - cityIdx(b.city) || projRank(a) - projRank(b) || (ord[a.sv] ?? 999) - (ord[b.sv] ?? 999) || a.name.localeCompare(b.name));
+  return D.roster.map(p => ({...p, city: svCityOf(p.sv)})).sort((a, b) => cityIdx(a.city) - cityIdx(b.city) || (a.city === 'Jeddah' && a.sv === GIRLS_SV ? 0 : 1) - (b.city === 'Jeddah' && b.sv === GIRLS_SV ? 0 : 1) || (ord[a.sv] ?? 999) - (ord[b.sv] ?? 999) || projRank(a) - projRank(b) || a.name.localeCompare(b.name));
 }
 function prosView(){
   const col = svColor(), nP = Object.keys(PPEND).length, list = prosList();
@@ -480,7 +480,13 @@ const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
 const GIRLS_SV = 'Mashael Hamed';
 const isGirls = r => ((D.roster || []).find(p => p.id === (r.pid || r.id)) || {}).sv === GIRLS_SV;
 const projRank = r => (r.city === 'Jeddah' && isGirls(r) ? -10 : 0) + (PRANK[r.proj] ?? 3);
-function sortRows(){ D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || projRank(a[0]) - projRank(b[0]) || a[1] - b[1]).map(x => x[0]); }
+function sortRows(){
+  const first = {}, cnt = {}, key = r => r.city + '|' + r.sv;
+  D.rows.forEach((r, i) => { const k = key(r); if (!(k in first)) first[k] = i; (cnt[k] = cnt[k] || {})[r.proj] = (cnt[k][r.proj] || 0) + 1; });
+  const svRank = r => { const c = cnt[key(r)] || {}; const top = Object.keys(c).sort((x, y) => c[y] - c[x])[0]; return PRANK[top] ?? 3; };
+  const g = r => r.city === 'Jeddah' && isGirls(r) ? 0 : 1, pr = r => PRANK[r.proj] ?? 3;
+  D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || g(a[0]) - g(b[0]) || svRank(a[0]) - svRank(b[0]) || first[key(a[0])] - first[key(b[0])] || pr(a[0]) - pr(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
 function excel(){
   sortRows();
   const col = svColor();
