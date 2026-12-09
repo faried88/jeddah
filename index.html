@@ -54,6 +54,12 @@
   .seg button+button{border-inline-start:1px solid var(--line)}
   .seg button.on{background:var(--pri);color:#fff;font-weight:600}
   .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  tr.auto td{font-style:italic;opacity:.85}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+  .tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);font-size:16px}
+  .tabs button.on{border-bottom-color:var(--pri);color:var(--ink);font-weight:600}
+  .cell{width:100%;min-width:110px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;font-size:13px;background:#fff}
+  .mv{padding:5px;border:1px solid #d0d5dc;border-radius:8px;font-size:13px;max-width:150px}
 </style>
 </head>
 <body>
@@ -83,7 +89,7 @@ const CITY_AR = {'Jeddah': 'جدة'};
 const cityAr = c => CITY_AR[c] || c;
 const TABS = Array.from({length: 300}, (_, i) => 'TABLET ' + (i + 1));
 const COLORS = ['FDE2E4', 'E2ECE9', 'DCEBFA', 'FFF1D6', 'EADCF5', 'DFF3E3', 'FCE7D2', 'E3E7F7', 'F9DDEB', 'E6F4F1', 'F3EBD8', 'E8E1F2', 'D9F0F7', 'F6E3D9', 'E4EFD9'];
-let PSEL = {};
+let PSEL = {}, ATAB = 'att';
 let MODE = 'sv', TOKEN = null, SVLIST = [], pickCity = null, pickSv = null, err = '', D = null, sel = null, DATE = today(), CHOOSE = false;
 const tokKey = () => 'att_tok_' + MODE;
 const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem(tokKey(), t) : localStorage.removeItem(tokKey()); } catch (e) {} };
@@ -153,7 +159,7 @@ function svView(){
 /* ---------- admin ---------- */
 const svColor = () => { const m = {}; D.svs.forEach((s, i) => { m[s.sv] = COLORS[i % COLORS.length]; }); return m; };
 const opt = (val, label, cur) => `<option value="${esc(val)}" ${val === cur ? 'selected' : ''}>${esc(label)}</option>`;
-function adminView(){
+function attView(){
   const sent = D.svs.filter(s => s.saved).length, col = svColor();
   const svOpts = cur => D.svs.map(s => opt(s.sv, s.sv, cur)).join('');
   const proOpts = cur => {
@@ -164,16 +170,15 @@ function adminView(){
     return h;
   };
   const tabOpts = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
-  const rows = D.rows.map(r => { const k = `data-sv="${esc(r.sv)}" data-pid="${esc(r.pid)}"`;
-    return `<tr style="background:#${col[r.sv] || 'ffffff'}">
+  const rows = D.rows.map(r => { const k = `data-sv="${esc(r.sv)}" data-pid="${esc(r.pid)}" data-auto="${r.auto ? 1 : ''}"`;
+    return `<tr class="${r.auto ? 'auto' : ''}" style="background:#${col[r.sv] || 'ffffff'}">
       <td>${esc(r.city)}</td>
       <td><select data-f="proj" ${k}>${PROJS.map(p => opt(p, PCODE[p], r.proj)).join('')}</select></td>
       <td><select data-f="sv" ${k}>${svOpts(r.sv)}</select></td>
       <td><select data-f="pid" ${k}>${proOpts(r.pid)}</select></td>
       <td><select data-f="tab" ${k}>${tabOpts(r.tab)}</select></td>
       <td><button class="x" data-act="del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
-  return `<div class="top"><h1>الحضور</h1><button class="ghost" data-act="refresh">↻</button><button class="ghost" data-act="logout">خروج</button></div>
-    <input type="date" class="date" id="f-date" value="${esc(DATE)}" style="max-width:320px">
+  return `<input type="date" class="date" id="f-date" value="${esc(DATE)}" style="max-width:320px">
     <div class="card"><div style="margin-bottom:10px">${sent} من ${D.svs.length} مشرفين · ${D.rows.length} بروموتر</div>
       <div class="pills">${D.svs.map(s => s.saved ? `<span class="pill sent">✓ ${esc(s.ar || s.sv)} · ${s.n}</span>` : `<span class="pill wait">⏳ ${esc(s.ar || s.sv)}</span>`).join('')}</div></div>
     <button class="primary" data-act="excel" ${D.rows.length ? '' : 'disabled'} style="max-width:320px;margin-bottom:14px">⬇ تحميل Excel</button>
@@ -183,6 +188,23 @@ function adminView(){
       <td><select id="a-pid"><option value="">البروموتر…</option>${proOpts('')}</select></td>
       <td colspan="2"><button class="ghost" data-act="add">＋ إضافة</button></td></tr>
     </tbody></table></div>`;
+}
+
+function adminView(){
+  return `<div class="top"><h1>الإدارة</h1><button class="ghost" data-act="refresh">↻</button><button class="ghost" data-act="logout">خروج</button></div>
+    <div class="tabs"><button class="${ATAB === 'att' ? 'on' : ''}" data-act="atab" data-t="att">الحضور</button><button class="${ATAB === 'svs' ? 'on' : ''}" data-act="atab" data-t="svs">المشرفين</button></div>` + (ATAB === 'svs' ? svsView() : attView());
+}
+function svsView(){
+  return `<div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
+    ${D.svs.map(s => `<tr><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><input class="cell" data-k="city" value="${esc(s.city)}"></td><td>${s.team || 0}</td>
+      <td><button class="ghost" data-act="sv-save" data-old="${esc(s.sv)}">حفظ</button> <select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
+    <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><input class="cell" id="n-city" value="Jeddah"></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
+    </tbody></table></div>`;
+}
+async function svOp(op, d){
+  const r = await call('sAdminSv', TOKEN, op, d);
+  if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } toast(r.error); return; }
+  toast('تم'); await load();
 }
 
 function render(){
@@ -228,7 +250,11 @@ document.addEventListener('click', async e => {
   if (act === 'team') { CHOOSE = true; render(); }
   if (act === 'team-back') { CHOOSE = false; render(); }
   if (act === 'pickteam') { const r = await call('sPickTeam', TOKEN, el.dataset.sv); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم تغيير الفريق'); }
-  if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid}); }
+  if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}); }
+  if (act === 'atab') { ATAB = el.dataset.t; render(); }
+  if (act === 'sv-save') { const tr = el.closest('tr'); svOp('edit', {old: el.dataset.old, sv: tr.querySelector('[data-k=sv]').value, ar: tr.querySelector('[data-k=ar]').value, city: tr.querySelector('[data-k=city]').value}); }
+  if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
+  if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
   if (act === 'add') {
     const pid = document.getElementById('a-pid').value, sv = document.getElementById('a-sv').value;
     if (!pid) { toast('اختر البروموتر'); return; }
@@ -236,12 +262,12 @@ document.addEventListener('click', async e => {
   }
   if (act === 'excel') excel();
 });
-function confirmDel(el){ return el.dataset.armed === '1' || (el.dataset.armed = '1', el.textContent = 'حذف؟', setTimeout(() => { el.dataset.armed = ''; el.textContent = '✕'; }, 3000), false); }
+function confirmDel(el){ return el.dataset.armed === '1' || (el.dataset.armed = '1', el.textContent = 'حذف؟', setTimeout(() => { el.dataset.armed = ''; el.textContent = el.dataset.act === 'sv-del' ? 'حذف' : '✕'; }, 3000), false); }
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'f-date' && el.value) { DATE = el.value; load(); return; }
   const f = el.dataset && el.dataset.f;
-  if (f) rowOp('edit', {sv: el.dataset.sv, pid: el.dataset.pid}, {[f]: el.value});
+  if (f) rowOp('edit', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}, {[f]: el.value});
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-pass') document.querySelector('[data-act="login"]').click(); });
 
