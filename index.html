@@ -377,17 +377,30 @@ async function proCall(op, d){
   if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return null; } toast(r.error); return null; }
   return r;
 }
+function dupWarn(rows){
+  const msgs = [];
+  rows.forEach(r => {
+    const ex = D.roster.find(p => p.name.toLowerCase() === r.name.toLowerCase());
+    if (ex) msgs.push(`• ${r.name} موجود قبل كده (${ex.sv} · ${ex.tab || 'من غير تابلت'})`);
+    if (r.tab) { const o = D.roster.find(p => p.tab === r.tab && p.name.toLowerCase() !== r.name.toLowerCase()); if (o) msgs.push(`• ${r.tab} مسجل على ${o.name} (${o.sv})`); }
+  });
+  if (!msgs.length) return true;
+  return confirm('تحذير — في بيانات موجودة قبل كده:\n\n' + msgs.slice(0, 15).join('\n') + (msgs.length > 15 ? `\n… و${msgs.length - 15} كمان` : '') + '\n\nلو دوست OK سيتم استبدال البيانات الموجودة بالبيانات الجديدة، والتابلت هيتشال من البروموتر القديم.\nلو دوست إلغاء مش هيتحفظ حاجة.');
+}
 async function proUpload(){
+  if (!dupWarn(UP.rows)) return;
   const r = await proCall('upsert', {rows: UP.rows}); if (!r) return;
   UP = null; await load();
-  toast(`تم: ${r.added} جديد، ${r.updated} اتحدث${r.newSv ? '، ' + r.newSv + ' مشرف جديد' : ''}`);
+  toast(`تم: ${r.added} جديد، ${r.updated} اتحدث${r.newSv ? '، ' + r.newSv + ' مشرف جديد' : ''}${r.moved ? '، ' + r.moved + ' تابلت اتنقل' : ''}`);
   if (r.errors && r.errors.length) setTimeout(() => alert('سطور متضافتش:\n' + r.errors.join('\n')), 300);
 }
 async function proAdd(){
   const g = id => document.getElementById(id).value.trim();
   if (!g('p-name')) { toast('اكتب اسم البروموتر'); return; }
   if (!g('p-sv')) { toast('اختار المشرف'); return; }
-  const r = await proCall('upsert', {rows: [{name: g('p-name'), ar: g('p-ar'), sv: g('p-sv'), city: svCityOf(g('p-sv')), proj: g('p-proj'), tab: g('p-tab')}]}); if (!r) return;
+  const row = {name: g('p-name'), ar: g('p-ar'), sv: g('p-sv'), city: svCityOf(g('p-sv')), proj: g('p-proj'), tab: g('p-tab')};
+  if (!dupWarn([row])) return;
+  const r = await proCall('upsert', {rows: [row]}); if (!r) return;
   if (r.errors && r.errors.length) { toast(r.errors[0]); return; }
   await load(); toast(r.added ? 'اتضاف' : 'اتحدث (كان موجود)');
 }
