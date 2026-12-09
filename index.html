@@ -85,7 +85,7 @@
   .row .tab{font-size:12px;padding:2px 6px;flex:none}
   .row .seg button{padding:4px 5px;font-size:11px}
   .card .ghost{white-space:nowrap}
-  .modebar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .modebar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
   .primary.alt{background:#fff;color:var(--pri);border:2px solid var(--pri)}
   .primary.alt:disabled{color:#9aa3ad;border-color:#c9ced6}
   .big-btn.sel{border-color:var(--pri);background:#e9f6f3}
@@ -202,8 +202,8 @@ function loginView(){
 const svAr = sv => { const s = (D && D.svList || []).find(x => x.sv === sv); return s ? (s.ar || s.sv) : sv; };
 function chooseView(){
   return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>اختر الفريق</h1>
-    ${D.svList.map(s => `<button class="big-btn ${CSEL === s.sv ? 'sel' : ''}" data-act="pickteam-sel" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}${s.sv === D.teamSv ? ' · الفريق الحالي' : ''}</small></span><span>${CSEL === s.sv ? '✓' : ''}</span></button>`).join('')}
-    <div class="modebar"><button class="primary" data-act="pickteam" data-m="today" ${CSEL ? '' : 'disabled'}>اليوم فقط</button><button class="primary alt" data-act="pickteam" data-m="perm" ${CSEL ? '' : 'disabled'}>دائمًا</button></div></div>`;
+    <div class="modebar"><button class="primary" data-act="pickteam" data-m="today" ${CSEL ? '' : 'disabled'}>اليوم فقط</button><button class="primary alt" data-act="pickteam" data-m="perm" ${CSEL ? '' : 'disabled'}>دائمًا</button></div>
+    ${D.svList.map(s => `<button class="big-btn ${CSEL === s.sv ? 'sel' : ''}" data-act="pickteam-sel" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}${s.sv === D.teamSv ? ' · الفريق الحالي' : ''}</small></span><span>${CSEL === s.sv ? '✓' : ''}</span></button>`).join('')}</div>`;
 }
 function pullView(){
   if (!PULL.sv) return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>سحب بروموتر من فريق آخر</h1>
@@ -212,10 +212,10 @@ function pullView(){
   const s = PULL.list.find(x => x.sv === PULL.sv) || {pros: []}, n = PULL.pick.size;
   return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>${esc(s.ar || s.sv)}</h1>
     <p style="color:#6b7385;margin-top:-6px">حدّد من تريد سحبه إلى فريقك، ثم اختر: اليوم فقط أو دائمًا</p>
+    <div class="modebar"><button class="primary" data-act="pull-go" data-m="today" ${n ? '' : 'disabled'}>اليوم فقط (${n})</button><button class="primary alt" data-act="pull-go" data-m="perm" ${n ? '' : 'disabled'}>دائمًا (${n})</button></div>
     <div class="card" style="padding:4px 12px">${s.pros.map(p => `<div class="row ${PULL.pick.has(p.id) ? '' : 'off'}" data-act="pull-tog" data-id="${esc(p.id)}">
       <div class="chk ${PULL.pick.has(p.id) ? 'on' : ''}">✓</div><div class="grow name">${esc(short3(p.ar || p.name))}</div>
-      <span class="tab">${esc(st(p.tab))}</span><span class="tab">${esc(PCODE[p.proj] || p.proj)}</span></div>`).join('')}</div>
-    <div class="modebar"><button class="primary" data-act="pull-go" data-m="today" ${n ? '' : 'disabled'}>اليوم فقط (${n})</button><button class="primary alt" data-act="pull-go" data-m="perm" ${n ? '' : 'disabled'}>دائمًا (${n})</button></div></div>`;
+      <span class="tab">${esc(st(p.tab))}</span><span class="tab">${esc(PCODE[p.proj] || p.proj)}</span></div>`).join('')}</div></div>`;
 }
 function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
