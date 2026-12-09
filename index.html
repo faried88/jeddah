@@ -484,7 +484,8 @@ function sortRows(){
   const first = {}, cnt = {}, key = r => r.city + '|' + r.sv;
   D.rows.forEach((r, i) => { const k = key(r); if (!(k in first)) first[k] = i; (cnt[k] = cnt[k] || {})[r.proj] = (cnt[k][r.proj] || 0) + 1; });
   const svRank = r => { const c = cnt[key(r)] || {}; const top = Object.keys(c).sort((x, y) => c[y] - c[x])[0]; return PRANK[top] ?? 3; };
-  const g = r => r.city === 'Jeddah' && isGirls(r) ? 0 : 1, pr = r => PRANK[r.proj] ?? 3;
+  const SECOND_SV = 'Mohammed Islaam';
+  const g = r => r.city !== 'Jeddah' ? 2 : isGirls(r) ? 0 : r.sv === SECOND_SV ? 1 : 2, pr = r => PRANK[r.proj] ?? 3;
   D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || g(a[0]) - g(b[0]) || svRank(a[0]) - svRank(b[0]) || first[key(a[0])] - first[key(b[0])] || pr(a[0]) - pr(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
 function excel(){
@@ -496,7 +497,7 @@ function excel(){
   ws['!cols'] = [{wch: 14}, {wch: 14}, {wch: 24}, {wch: 32}, {wch: 13}];
   const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
   head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
-  D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
+  D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {font: {bold: true}, fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Daily Promoter');
   const [y, m, d] = DATE.split('-');
