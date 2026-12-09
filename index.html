@@ -273,8 +273,8 @@ function adminView(){
 function svsView(){
   return `<div class="savebar"><button class="savebtn" id="sv-savebtn" data-act="save-svs" disabled>💾 حفظ</button><small id="sv-pend"></small></div>
     <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
-    ${D.svs.map(s => `<tr class="svrow" data-old="${esc(s.sv)}"><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
-      <td><select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
+    ${(D.svAll || D.svs).map(s => `<tr class="svrow ${s.active === false ? 'off' : ''}" data-old="${esc(s.sv)}"><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
+      <td class="acts"><button class="tog ${s.active === false ? '' : 'on'}" data-act="sv-tog" data-sv="${esc(s.sv)}" title="${s.active === false ? 'غير نشط' : 'نشط'}"><i></i></button><select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv && (x.city || 'Jeddah') === (s.city || 'Jeddah')).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
     <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><select class="cell" id="n-city">${cityOpts('Jeddah')}</select></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
     </tbody></table></div>`;
 }
@@ -503,6 +503,7 @@ document.addEventListener('click', async e => {
   if (act === 'pro-save') proSave();
   if (act === 'pro-tog') { const id = el.dataset.id, p = D.roster.find(x => x.id === id); if (!p) return; const nv = p.active === false; p.active = nv; render(); proCall('edit', {id, active: nv}).then(r => { if (!r) { p.active = !nv; render(); } else { toast(nv ? 'أصبح نشطًا ✓' : 'أصبح غير نشط'); load(); } }); }
   if (act === 'pro-del') { if (confirmDel(el)) proCall('del', {id: el.dataset.id}).then(r => { if (r) { delete PPEND[el.dataset.id]; load(); toast('تم الحذف'); } }); }
+  if (act === 'sv-tog') { const sv = el.dataset.sv, s = (D.svAll || []).find(x => x.sv === sv); if (!s) return; const on = s.active === false; s.active = on; render(); const r = await call('sAdminSv', TOKEN, 'active', {sv, on}); if (r && r.error) { s.active = !on; render(); toast(r.error); return; } toast(on ? 'أصبح المشرف نشطًا' : 'أصبح المشرف غير نشط'); load(); }
   if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
   if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
   if (act === 'add') {
