@@ -226,7 +226,7 @@ function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
   return `<div class="phone"><button class="back" data-act="sv-back">→ رجوع</button><div class="top"><h1>${esc(D.ar || D.sv)}</h1></div>
     <div class="dateRow"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
-    <div class="card teamcard" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b>${D.teamToday ? ' <small style="color:#b07800">(اليوم فقط)</small>' : ''}</div><div class="tbtns"><button class="ghost tbtn" data-act="team">تغيير الفريق</button><button class="ghost tbtn" data-act="pull">سحب بروموتر من فريق آخر</button></div></div>
+    <div class="card teamcard" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv || !D.teamToday ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b>${D.teamToday ? ' <small style="color:#b07800">(اليوم فقط)</small>' : ''}</div><div class="tbtns"><button class="ghost tbtn" data-act="team">تغيير الفريق</button><button class="ghost tbtn" data-act="pull">سحب بروموتر من فريق آخر</button></div></div>
     ${D.saved ? `<div class="ok">✓ ${D.saved === 'إدارة' ? 'تم التسجيل من الإدارة لهذا اليوم' : 'تم الحفظ لهذا اليوم الساعة ' + esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
