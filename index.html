@@ -84,6 +84,7 @@
   .row{gap:8px}
   .row .tab{font-size:12px;padding:2px 6px;flex:none}
   .row .seg button{padding:4px 5px;font-size:11px}
+  .card .ghost{white-space:nowrap}
   .row .chk{width:28px;height:28px;font-size:17px}
   #picker{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px}
   #pk-q{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:15px}
@@ -133,7 +134,7 @@ const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأرب
 const dayAr = d => { const [y, m, dd] = String(d).split('-').map(Number); return y ? DAYS_AR[new Date(y, m - 1, dd).getDay()] : ''; };
 const TABS = Array.from({length: 300}, (_, i) => 'TABLET ' + (i + 1));
 const COLORS = ['FDE2E4', 'E2ECE9', 'DCEBFA', 'FFF1D6', 'EADCF5', 'DFF3E3', 'FCE7D2', 'E3E7F7', 'F9DDEB', 'E6F4F1', 'F3EBD8', 'E8E1F2', 'D9F0F7', 'F6E3D9', 'E4EFD9'];
-let PSEL = {}, ATAB = 'att', PEND = {};
+let PULL = null, PSEL = {}, ATAB = 'att', PEND = {};
 let MODE = 'sv', TOKEN = null, SVLIST = [], pickCity = null, pickSv = null, err = '', D = null, sel = null, DATE = today(), CHOOSE = false;
 const tokKey = () => 'att_tok_' + MODE;
 const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem(tokKey(), t) : localStorage.removeItem(tokKey()); } catch (e) {} };
@@ -197,11 +198,23 @@ function chooseView(){
   return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>اختر الفريق</h1>
     ${D.svList.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>${s.sv === D.teamSv ? '✓' : '‹'}</span></button>`).join('')}</div>`;
 }
+function pullView(){
+  if (!PULL.sv) return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>سحب بروموتر</h1>
+    <p style="color:#6b7385;margin-top:-6px">اختار المشرف اللي عايز تسحب من فريقه</p>
+    ${PULL.list.map(s => `<button class="big-btn" data-act="pull-sv" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)} · ${s.pros.length} بروموتر</small></span><span>‹</span></button>`).join('') || '<div class="card">مفيش بروموترز عند مشرفين تانيين في مدينتك</div>'}</div>`;
+  const s = PULL.list.find(x => x.sv === PULL.sv) || {pros: []}, n = PULL.pick.size;
+  return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>${esc(s.ar || s.sv)}</h1>
+    <p style="color:#6b7385;margin-top:-6px">علّم على اللي عايز تسحبه لفريقك (السحب دائم)</p>
+    <div class="card" style="padding:4px 12px">${s.pros.map(p => `<div class="row ${PULL.pick.has(p.id) ? '' : 'off'}" data-act="pull-tog" data-id="${esc(p.id)}">
+      <div class="chk ${PULL.pick.has(p.id) ? 'on' : ''}">✓</div><div class="grow name">${esc(short3(p.ar || p.name))}</div>
+      <span class="tab">${esc(st(p.tab))}</span><span class="tab">${esc(PCODE[p.proj] || p.proj)}</span></div>`).join('')}</div>
+    <button class="primary" data-act="pull-go" ${n ? '' : 'disabled'}>سحب لفريقي (${n})</button></div>`;
+}
 function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
   return `<div class="phone"><button class="back" data-act="sv-back">→ رجوع</button><div class="top"><h1>${esc(D.ar || D.sv)}</h1></div>
     <div class="dateRow"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
-    <div class="card" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b></div><button class="ghost" data-act="team">اختيار فريق آخر</button></div>
+    <div class="card" style="display:flex;align-items:center;gap:10px;padding:12px;flex-wrap:wrap"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b></div><button class="ghost" data-act="team">اختيار فريق آخر</button><button class="ghost" data-act="pull">➕ سحب بروموتر</button></div>
     ${D.saved ? `<div class="ok">✓ تم الحفظ لهذا اليوم الساعة ${esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
@@ -428,7 +441,7 @@ async function svOp(op, d){
 function render(){
   const app = document.getElementById('app');
   if (!TOKEN || !D) { app.innerHTML = loginView(); return; }
-  app.innerHTML = MODE === 'admin' ? adminView() : (CHOOSE ? chooseView() : svView());
+  app.innerHTML = MODE === 'admin' ? adminView() : (CHOOSE ? chooseView() : PULL ? pullView() : svView());
 }
 
 /* ---------- excel ---------- */
@@ -471,6 +484,11 @@ document.addEventListener('click', async e => {
   if (act === 'toggle') { const id = el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   if (act === 'save') load(Array.from(sel));
   if (act === 'team') { CHOOSE = true; render(); }
+  if (act === 'pull') { const r = await call('sPull', TOKEN, 'list'); if (r && r.error) { toast(r.error); return; } PULL = {list: r.list, sv: null, pick: new Set()}; render(); }
+  if (act === 'pull-sv') { PULL.sv = el.dataset.sv; PULL.pick = new Set(); render(); }
+  if (act === 'pull-back') { if (PULL.sv) { PULL.sv = null; PULL.pick = new Set(); } else PULL = null; render(); }
+  if (act === 'pull-tog') { const id = el.dataset.id; PULL.pick.has(id) ? PULL.pick.delete(id) : PULL.pick.add(id); render(); }
+  if (act === 'pull-go') { const ids = Array.from(PULL.pick); const r = await call('sPull', TOKEN, 'pull', ids, DATE); if (r && r.error) { toast(r.error); return; } PULL = null; await load(); (r.ids || ids).forEach(id => sel.add(id)); render(); toast(`اتسحب ${r.n} لفريقك — ظبط المشروع ودوس حفظ`); }
   if (act === 'team-back') { CHOOSE = false; render(); }
   if (act === 'pickteam') { const r = await call('sPickTeam', TOKEN, el.dataset.sv); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم تغيير الفريق'); }
   if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}); }
