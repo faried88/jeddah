@@ -55,6 +55,14 @@
   .seg button.on{background:var(--pri);color:#fff;font-weight:600}
   .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   tr.auto td{font-style:italic;opacity:.85}
+  #picker{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px}
+  #pk-q{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:15px}
+  #pk-list{max-height:280px;overflow:auto}
+  .pk-i{padding:8px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .pk-i:hover{background:var(--pri-soft)}
+  .pk-i.on{font-weight:600;color:var(--pri)}
+  .pk-i small{color:var(--muted);font-size:11px;white-space:nowrap}
+  .pk-none{padding:8px;color:var(--muted);font-size:13px}
   .tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line)}
   .tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);font-size:16px}
   .tabs button.on{border-bottom-color:var(--pri);color:var(--ink);font-weight:600}
@@ -224,9 +232,9 @@ function excel(){
   head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
   D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+  XLSX.utils.book_append_sheet(wb, ws, 'Daily Promoter');
   const [y, m, d] = DATE.split('-');
-  XLSX.writeFile(wb, `Attendance ${d}-${m}-${y}.xlsx`);
+  XLSX.writeFile(wb, `Daily Promoter ${d}-${m}-${y}.xlsx`);
 }
 
 /* ---------- events ---------- */
@@ -269,6 +277,42 @@ document.addEventListener('change', e => {
   const f = el.dataset && el.dataset.f;
   if (f) rowOp('edit', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}, {[f]: el.value});
 });
+/* ---------- searchable dropdowns ---------- */
+document.addEventListener('pointerdown', e => {
+  const s = e.target.closest('select');
+  if (!s || s.disabled) return;
+  e.preventDefault(); openPicker(s);
+}, true);
+document.addEventListener('mousedown', e => { if (e.target.closest('select')) e.preventDefault(); }, true);
+function openPicker(s){
+  closePicker();
+  const items = [...s.options].map(o => ({v: o.value, t: o.text, g: o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : ''}));
+  const r = s.getBoundingClientRect(), W = Math.min(Math.max(r.width, 260), innerWidth - 16);
+  const box = document.createElement('div'); box.id = 'picker';
+  box.innerHTML = '<input id="pk-q" placeholder="بحث…" autocomplete="off"><div id="pk-list"></div>';
+  box.style.width = W + 'px';
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px';
+  box.style.top = (innerHeight - r.bottom > 320 ? r.bottom + 2 : Math.max(8, r.top - 322)) + 'px';
+  document.body.appendChild(box);
+  const q = box.querySelector('#pk-q'), list = box.querySelector('#pk-list');
+  const rank = (t, k) => { t = t.toLowerCase(); return t.startsWith(k) ? 0 : t.split(/\s+/).some(w => w.startsWith(k)) ? 1 : 2; };
+  const draw = () => {
+    const k = q.value.trim().toLowerCase();
+    const f = items.filter(i => !k || i.t.toLowerCase().includes(k) || i.g.toLowerCase().includes(k));
+    if (k) f.sort((a, b) => rank(a.t, k) - rank(b.t, k));
+    list.innerHTML = f.slice(0, 400).map(i => `<div class="pk-i ${i.v === s.value ? 'on' : ''}" data-v="${esc(i.v)}"><span>${esc(i.t)}</span>${i.g ? `<small>${esc(i.g)}</small>` : ''}</div>`).join('') || '<div class="pk-none">لا توجد نتائج</div>';
+  };
+  const pick = v => { closePicker(); if (s.value !== v) { s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); } };
+  draw(); q.focus();
+  q.addEventListener('input', draw);
+  q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const f = list.querySelector('.pk-i'); if (f) pick(f.dataset.v); } if (ev.key === 'Escape') closePicker(); });
+  list.addEventListener('pointerdown', ev => { const it = ev.target.closest('.pk-i'); if (it) { ev.preventDefault(); pick(it.dataset.v); } });
+  setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+}
+function outside(e){ const b = document.getElementById('picker'); if (b && !b.contains(e.target) && !e.target.closest('select')) closePicker(); }
+function closePicker(){ const b = document.getElementById('picker'); if (b) b.remove(); document.removeEventListener('pointerdown', outside, true); }
+window.addEventListener('resize', closePicker);
+
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-pass') document.querySelector('[data-act="login"]').click(); });
 
 google.script.url.getLocation(loc => {
