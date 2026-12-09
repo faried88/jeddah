@@ -45,7 +45,13 @@
   #busy{position:fixed;top:0;left:0;right:0;height:3px;background:var(--pri);z-index:70;display:none;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.3}}
   .center{text-align:center;padding:60px 0;color:var(--muted)}
-  table.adm td{white-space:nowrap;padding:6px}
+  table.adm td{white-space:nowrap;padding:12px 8px}
+  .adm select.chg{border:2px solid #e8a400;background:#fff7e0}
+  .savebar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+  .savebtn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:6px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  .savebtn:disabled{background:#c9ced6;cursor:default}
+  .savebar small{color:#b07800}
+  .adm input.cell.chg,.adm select.cell.chg{border:2px solid #e8a400;background:#fff7e0}
   .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
   .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
   .addrow td{background:#fafbfc}
@@ -110,7 +116,7 @@ const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأرب
 const dayAr = d => { const [y, m, dd] = String(d).split('-').map(Number); return y ? DAYS_AR[new Date(y, m - 1, dd).getDay()] : ''; };
 const TABS = Array.from({length: 300}, (_, i) => 'TABLET ' + (i + 1));
 const COLORS = ['FDE2E4', 'E2ECE9', 'DCEBFA', 'FFF1D6', 'EADCF5', 'DFF3E3', 'FCE7D2', 'E3E7F7', 'F9DDEB', 'E6F4F1', 'F3EBD8', 'E8E1F2', 'D9F0F7', 'F6E3D9', 'E4EFD9'];
-let PSEL = {}, ATAB = 'att';
+let PSEL = {}, ATAB = 'att', PEND = {};
 let MODE = 'sv', TOKEN = null, SVLIST = [], pickCity = null, pickSv = null, err = '', D = null, sel = null, DATE = today(), CHOOSE = false;
 const tokKey = () => 'att_tok_' + MODE;
 const saveTok = t => { TOKEN = t; try { t ? localStorage.setItem(tokKey(), t) : localStorage.removeItem(tokKey()); } catch (e) {} };
@@ -131,6 +137,18 @@ async function load(ids){
   if (MODE === 'sv') { PSEL = {}; r.team.forEach(p => { PSEL[p.id] = (r.projs && r.projs[p.id]) || p.proj; }); }
   if (ids) toast('تم الحفظ');
   render();
+}
+async function saveEdits(){
+  const all = Object.entries(PEND); let bad = 0;
+  for (const [k, pv] of all) {
+    const [sv, pid] = k.split('|'); let key = {sv, pid, auto: pv.__auto};
+    for (const f of ['proj', 'tab', 'sv', 'pid']) if (f in pv) {
+      const r = await call('sAdminRow', TOKEN, DATE, 'edit', key, {[f]: pv[f]});
+      if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } bad++; toast(r.error); break; }
+      key = {sv: f === 'sv' ? pv[f] : key.sv, pid: f === 'pid' ? pv[f] : key.pid, auto: false};
+    }
+  }
+  PEND = {}; await load(); toast(bad ? 'اتحفظ مع وجود أخطاء' : 'تم الحفظ');
 }
 async function rowOp(op, key, patch){
   const r = await call('sAdminRow', TOKEN, DATE, op, key, patch);
@@ -193,18 +211,21 @@ function attView(){
     return h;
   };
   const tabOpts = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
+  const nPend = Object.keys(PEND).length;
   const rows = D.rows.map(r => { const k = `data-sv="${esc(r.sv)}" data-pid="${esc(r.pid)}" data-auto="${r.auto ? 1 : ''}"`;
+    const pv = PEND[r.sv + '|' + r.pid] || {}, v = f => f in pv ? pv[f] : r[f], c = f => f in pv ? 'class="chg"' : '';
     return `<tr class="${r.auto ? 'auto' : ''}" style="background:#${col[r.sv] || 'ffffff'}">
       <td>${esc(r.city)}</td>
-      <td><select data-f="proj" ${k}>${PROJS.map(p => opt(p, PCODE[p], r.proj)).join('')}</select></td>
-      <td><select data-f="sv" ${k}>${svOpts(r.sv)}</select></td>
-      <td><select data-f="pid" ${k}>${proOpts(r.pid)}</select></td>
-      <td><select data-f="tab" ${k}>${tabOpts(r.tab)}</select></td>
+      <td><select data-f="proj" ${c('proj')} ${k}>${PROJS.map(p => opt(p, PCODE[p], v('proj'))).join('')}</select></td>
+      <td><select data-f="sv" ${c('sv')} ${k}>${svOpts(v('sv'))}</select></td>
+      <td><select data-f="pid" ${c('pid')} ${k}>${proOpts(v('pid'))}</select></td>
+      <td><select data-f="tab" ${c('tab')} ${k}>${tabOpts(v('tab'))}</select></td>
       <td><button class="x" data-act="del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
   return `<div class="dateRow" style="max-width:420px"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
     <div class="card"><div style="margin-bottom:10px">${sent} من ${D.svs.length} مشرفين · ${D.rows.length} بروموتر</div>
       <div class="pills">${D.svs.map(s => s.saved ? `<span class="pill sent">✓ ${esc(s.ar || s.sv)} · ${s.n}</span>` : `<span class="pill wait">⏳ ${esc(s.ar || s.sv)}</span>`).join('')}</div></div>
     <button class="primary" data-act="excel" ${D.rows.length ? '' : 'disabled'} style="max-width:320px;margin-bottom:14px">⬇ تحميل Excel</button>
+    <div class="savebar"><button class="savebtn" data-act="save-edits" ${nPend ? '' : 'disabled'}>💾 حفظ${nPend ? ' (' + nPend + ')' : ''}</button>${nPend ? '<small>في تعديلات لسه متحفظتش</small>' : ''}</div>
     <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>
     ${rows}
     <tr class="addrow"><td></td><td></td><td><select id="a-sv"><option value="">المشرف…</option>${svOpts('')}</select></td>
@@ -218,11 +239,28 @@ function adminView(){
     <div class="tabs"><button class="${ATAB === 'att' ? 'on' : ''}" data-act="atab" data-t="att">الحضور</button><button class="${ATAB === 'svs' ? 'on' : ''}" data-act="atab" data-t="svs">المشرفين</button></div>` + (ATAB === 'svs' ? svsView() : attView());
 }
 function svsView(){
-  return `<div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
-    ${D.svs.map(s => `<tr><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
-      <td><button class="ghost" data-act="sv-save" data-old="${esc(s.sv)}">حفظ</button> <select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
+  return `<div class="savebar"><button class="savebtn" id="sv-savebtn" data-act="save-svs" disabled>💾 حفظ</button><small id="sv-pend"></small></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
+    ${D.svs.map(s => `<tr class="svrow" data-old="${esc(s.sv)}"><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
+      <td><select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
     <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><select class="cell" id="n-city">${cityOpts('Jeddah')}</select></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
     </tbody></table></div>`;
+}
+function svDirty(){
+  let n = 0;
+  document.querySelectorAll('tr.svrow').forEach(tr => { let d = false; tr.querySelectorAll('[data-k]').forEach(i => { const ch = i.value !== i.defaultValue && i.tagName === 'INPUT' || i.tagName === 'SELECT' && i.value !== [...i.options].find(o => o.defaultSelected)?.value; i.classList.toggle('chg', ch); if (ch) d = true; }); tr.classList.toggle('dirty', d); if (d) n++; });
+  const b = document.getElementById('sv-savebtn'); if (b) { b.disabled = !n; b.textContent = '💾 حفظ' + (n ? ` (${n})` : ''); }
+  const m = document.getElementById('sv-pend'); if (m) m.textContent = n ? 'في تعديلات لسه متحفظتش' : '';
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('tr.svrow') && e.target.dataset.k) svDirty(); });
+async function saveSvs(){
+  let bad = 0;
+  for (const tr of [...document.querySelectorAll('tr.svrow.dirty')]) {
+    const g = k => tr.querySelector(`[data-k=${k}]`).value;
+    const r = await call('sAdminSv', TOKEN, 'edit', {old: tr.dataset.old, sv: g('sv'), ar: g('ar'), city: g('city')});
+    if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } bad++; toast(r.error); }
+  }
+  await load(); toast(bad ? 'اتحفظ مع وجود أخطاء' : 'تم الحفظ');
 }
 async function svOp(op, d){
   const r = await call('sAdminSv', TOKEN, op, d);
@@ -280,7 +318,7 @@ document.addEventListener('click', async e => {
   if (act === 'pickteam') { const r = await call('sPickTeam', TOKEN, el.dataset.sv); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم تغيير الفريق'); }
   if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}); }
   if (act === 'atab') { ATAB = el.dataset.t; render(); }
-  if (act === 'sv-save') { const tr = el.closest('tr'); svOp('edit', {old: el.dataset.old, sv: tr.querySelector('[data-k=sv]').value, ar: tr.querySelector('[data-k=ar]').value, city: tr.querySelector('[data-k=city]').value}); }
+  if (act === 'save-svs') saveSvs();
   if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
   if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
   if (act === 'add') {
@@ -288,17 +326,20 @@ document.addEventListener('click', async e => {
     if (!pid) { toast('اختر البروموتر'); return; }
     rowOp('add', null, {pid, sv});
   }
-  if (act === 'excel') excel();
+  if (act === 'excel') { if (Object.keys(PEND).length) { toast('احفظ التعديلات الأول'); return; } excel(); }
+  if (act === 'save-edits') saveEdits();
 });
 function confirmDel(el){ return el.dataset.armed === '1' || (el.dataset.armed = '1', el.textContent = 'حذف؟', setTimeout(() => { el.dataset.armed = ''; el.textContent = el.dataset.act === 'sv-del' ? 'حذف' : '✕'; }, 3000), false); }
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.id === 'f-date' && el.value) { DATE = el.value; load(); return; }
+  if (el.closest && el.closest('tr.svrow') && el.dataset.k) { svDirty(); return; }
+  if (el.id === 'f-date' && el.value) { if (Object.keys(PEND).length && !confirm('في تعديلات متحفظتش، هتتلغي. تكمل؟')) { el.value = DATE; return; } PEND = {}; DATE = el.value; load(); return; }
   const f = el.dataset && el.dataset.f;
-  if (f) rowOp('edit', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}, {[f]: el.value});
+  if (f) { const key = el.dataset.sv + '|' + el.dataset.pid, row = D.rows.find(x => x.sv + '|' + x.pid === key) || {}; const pv = PEND[key] = PEND[key] || {}; if (String(row[f] ?? '') === el.value) delete pv[f]; else pv[f] = el.value; pv.__auto = el.dataset.auto === '1'; if (Object.keys(pv).length === 1) delete PEND[key]; render(); }
 });
 /* ---------- searchable dropdowns ---------- */
-document.addEventListener('pointerdown', e => {
+document.addEventListener('pointerdown', e => { if (e.target.closest('select')) e.preventDefault(); }, true);
+document.addEventListener('click', e => {
   const s = e.target.closest('select');
   if (!s || s.disabled) return;
   e.preventDefault(); openPicker(s);
@@ -326,7 +367,7 @@ function openPicker(s){
   draw(); q.focus();
   q.addEventListener('input', draw);
   q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const f = list.querySelector('.pk-i'); if (f) pick(f.dataset.v); } if (ev.key === 'Escape') closePicker(); });
-  list.addEventListener('pointerdown', ev => { const it = ev.target.closest('.pk-i'); if (it) { ev.preventDefault(); pick(it.dataset.v); } });
+  list.addEventListener('click', ev => { const it = ev.target.closest('.pk-i'); if (it) { ev.preventDefault(); pick(it.dataset.v); } });
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
 }
 function outside(e){ const b = document.getElementById('picker'); if (b && !b.contains(e.target) && !e.target.closest('select')) closePicker(); }
