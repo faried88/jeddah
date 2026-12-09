@@ -51,6 +51,14 @@
   .savebtn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:6px 16px;font-size:13px;font-weight:600;cursor:pointer}
   .savebtn:disabled{background:#c9ced6;cursor:default}
   .savebar small{color:#b07800}
+  .savebar .cnt{margin-inline-start:auto;color:var(--muted);font-size:13px}
+  .tabs.sub{margin-top:-4px}
+  .pform{display:grid;gap:10px}
+  .pform .inp{margin:0}
+  .pform select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff}
+  .pform .hint{color:var(--muted)}
+  .upbox{display:grid;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+  td.pname{font-weight:600}
   .adm input.cell.chg,.adm select.cell.chg{border:2px solid #e8a400;background:#fff7e0}
   .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
   .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
@@ -236,7 +244,7 @@ function attView(){
 
 function adminView(){
   return `<div class="top"><h1>الإدارة</h1><button class="ghost" data-act="refresh">↻</button><button class="ghost" data-act="logout">خروج</button></div>
-    <div class="tabs"><button class="${ATAB === 'att' ? 'on' : ''}" data-act="atab" data-t="att">الحضور</button><button class="${ATAB === 'svs' ? 'on' : ''}" data-act="atab" data-t="svs">المشرفين</button></div>` + (ATAB === 'svs' ? svsView() : attView());
+    <div class="tabs"><button class="${ATAB === 'att' ? 'on' : ''}" data-act="atab" data-t="att">الحضور</button><button class="${ATAB === 'svs' ? 'on' : ''}" data-act="atab" data-t="svs">المشرفين</button><button class="${ATAB === 'pros' ? 'on' : ''}" data-act="atab" data-t="pros">البروموترز</button></div>` + (ATAB === 'svs' ? svsView() : ATAB === 'pros' ? prosView() : attView());
 }
 function svsView(){
   return `<div class="savebar"><button class="savebtn" id="sv-savebtn" data-act="save-svs" disabled>💾 حفظ</button><small id="sv-pend"></small></div>
@@ -261,6 +269,102 @@ async function saveSvs(){
     if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return; } bad++; toast(r.error); }
   }
   await load(); toast(bad ? 'اتحفظ مع وجود أخطاء' : 'تم الحفظ');
+}
+/* ---------- البروموترز ---------- */
+let PPEND = {}, PMODE = 'man', UP = null;
+const svCityOf = sv => { const s = (D.svs || []).find(x => x.sv === sv); return s ? (s.city || 'Jeddah') : ''; };
+const svGroupOpts = cur => CITIES.concat([...new Set(D.svs.map(s => s.city || 'Jeddah'))].filter(c => !CITIES.includes(c)))
+  .map(c => { const l = D.svs.filter(s => (s.city || 'Jeddah') === c); return l.length ? `<optgroup label="${esc(c)}">` + l.map(s => opt(s.sv, s.sv, cur)).join('') + '</optgroup>' : ''; }).join('');
+const tabSel = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
+function prosList(){
+  const ord = {}; D.svs.forEach((s, i) => { ord[s.sv] = i; });
+  return D.roster.map(p => ({...p, city: svCityOf(p.sv)})).sort((a, b) => cityIdx(a.city) - cityIdx(b.city) || projRank(a) - projRank(b) || (ord[a.sv] ?? 999) - (ord[b.sv] ?? 999) || a.name.localeCompare(b.name));
+}
+function prosView(){
+  const col = svColor(), nP = Object.keys(PPEND).length, list = prosList();
+  const rows = list.map(p => { const pv = PPEND[p.id] || {}, v = f => f in pv ? pv[f] : p[f], c = f => f in pv ? 'class="chg"' : '', k = `data-id="${esc(p.id)}"`;
+    return `<tr style="background:#${col[p.sv] || 'ffffff'}"><td>${esc(svCityOf(v('sv')))}</td>
+      <td><select data-pf="proj" ${c('proj')} ${k}>${PROJS.map(x => opt(x, PCODE[x], v('proj'))).join('')}</select></td>
+      <td><select data-pf="sv" ${c('sv')} ${k}>${svGroupOpts(v('sv'))}</select></td>
+      <td class="pname">${esc(p.name)}</td>
+      <td><select data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
+      <td><button class="x" data-act="pro-del" ${k} title="حذف">✕</button></td></tr>`; }).join('');
+  const man = `<div class="card pform">
+      <input id="p-name" class="inp" dir="ltr" placeholder="Promoter name (English)">
+      <input id="p-ar" class="inp" dir="rtl" placeholder="الاسم بالعربي (اختياري)">
+      <select id="p-sv"><option value="">المشرف…</option>${svGroupOpts('')}</select>
+      <select id="p-proj">${PROJS.map(x => opt(x, PCODE[x], 'Davidoff')).join('')}</select>
+      <select id="p-tab"><option value="">التابلت…</option>${TABS.map(t => opt(t, t, '')).join('')}</select>
+      <button class="primary" data-act="pro-add">＋ إضافة</button>
+      <small class="hint">المدينة بتتحدد من المشرف. لو الاسم موجود قبل كده، بياناته بتتحدث بالجديد.</small></div>`;
+  const file = `<div class="card pform">
+      <div>الملف لازم يكون بنفس أعمدة ملف التحميل: <b dir="ltr">City · Project · SV · Promoter · Tablet #</b></div>
+      <input type="file" id="p-file" accept=".xlsx,.xls,.csv">
+      <button class="ghost" data-act="pro-tpl">⬇ تحميل القائمة الحالية (تقدر تعدل عليها وترفعها)</button>
+      <div id="p-prev">${UP ? upPreview() : ''}</div>
+      <small class="hint">لو البروموتر موجود قبل كده، بياناته (المشرف، المشروع، التابلت) بتتغير بالجديد. ولو المشرف مش موجود، بيتضاف بمدينته.</small></div>`;
+  return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوي</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
+    ${PMODE === 'file' ? file : man}
+    <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>في تعديلات لسه متحفظتش</small>' : ''}<span class="cnt">${list.length} بروموتر</span></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function upPreview(){
+  const have = new Set(D.roster.map(p => p.name.trim().toLowerCase()));
+  const nNew = UP.rows.filter(r => !have.has(r.name.trim().toLowerCase())).length;
+  return `<div class="upbox"><b>${esc(UP.file)}</b> · ${UP.rows.length} بروموتر: ${nNew} جديد، ${UP.rows.length - nNew} هيتحدث
+    ${UP.err ? `<div class="err">${esc(UP.err)}</div>` : ''}
+    <button class="primary" data-act="pro-upload" ${UP.rows.length ? '' : 'disabled'}>⬆ رفع وحفظ (${UP.rows.length})</button></div>`;
+}
+async function readUp(f){
+  if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+    const a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: '', raw: false});
+    const hi = a.findIndex(r => r.some(x => /^promoter/i.test(String(x).trim())));
+    if (hi < 0) { UP = {file: f.name, rows: [], err: 'مش لاقي عمود Promoter في أول شيت'}; render(); return; }
+    const h = a[hi].map(x => String(x).trim().toLowerCase());
+    const ix = re => h.findIndex(x => re.test(x));
+    const c = {city: ix(/^city/), proj: ix(/^project/), sv: ix(/^sv|supervisor/), name: ix(/^promoter/), tab: ix(/^tablet/), ar: ix(/arabic/)};
+    const miss = ['proj', 'sv', 'tab'].filter(k => c[k] < 0);
+    const rows = a.slice(hi + 1).map(r => ({city: c.city < 0 ? '' : r[c.city], proj: r[c.proj] || '', sv: r[c.sv] || '', name: String(r[c.name] || '').trim(), tab: r[c.tab] || '', ar: c.ar < 0 ? '' : r[c.ar]})).filter(r => r.name);
+    UP = {file: f.name, rows, err: miss.length ? 'أعمدة ناقصة: ' + miss.map(k => ({proj: 'Project', sv: 'SV', tab: 'Tablet #'})[k]).join('، ') : ''};
+    if (miss.length) UP.rows = [];
+  } catch (e) { UP = {file: f.name, rows: [], err: 'الملف مش مقروء'}; }
+  render();
+}
+async function proCall(op, d){
+  const r = await call('sAdminPro', TOKEN, op, d);
+  if (r && r.error) { if (r.error === 'AUTH') { saveTok(null); D = null; render(); return null; } toast(r.error); return null; }
+  return r;
+}
+async function proUpload(){
+  const r = await proCall('upsert', {rows: UP.rows}); if (!r) return;
+  UP = null; await load();
+  toast(`تم: ${r.added} جديد، ${r.updated} اتحدث${r.newSv ? '، ' + r.newSv + ' مشرف جديد' : ''}`);
+  if (r.errors && r.errors.length) setTimeout(() => alert('سطور متضافتش:\n' + r.errors.join('\n')), 300);
+}
+async function proAdd(){
+  const g = id => document.getElementById(id).value.trim();
+  if (!g('p-name')) { toast('اكتب اسم البروموتر'); return; }
+  if (!g('p-sv')) { toast('اختار المشرف'); return; }
+  const r = await proCall('upsert', {rows: [{name: g('p-name'), ar: g('p-ar'), sv: g('p-sv'), city: svCityOf(g('p-sv')), proj: g('p-proj'), tab: g('p-tab')}]}); if (!r) return;
+  if (r.errors && r.errors.length) { toast(r.errors[0]); return; }
+  await load(); toast(r.added ? 'اتضاف' : 'اتحدث (كان موجود)');
+}
+async function proSave(){
+  let bad = 0;
+  for (const [id, pv] of Object.entries(PPEND)) { const r = await proCall('edit', {id, ...pv}); if (!r) bad++; }
+  PPEND = {}; await load(); toast(bad ? 'اتحفظ مع وجود أخطاء' : 'تم الحفظ');
+}
+function proTpl(){
+  const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'], col = svColor(), list = prosList();
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(list.map(p => [p.city, PCODE[p.proj] || p.proj, p.sv, p.name, p.tab])));
+  ws['!cols'] = [{wch: 14}, {wch: 9}, {wch: 24}, {wch: 32}, {wch: 13}];
+  const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
+  head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
+  list.forEach((p, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {fill: {fgColor: {rgb: col[p.sv] || 'FFFFFF'}}, border}; }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Promoters');
+  XLSX.writeFile(wb, 'Promoters List.xlsx');
 }
 async function svOp(op, d){
   const r = await call('sAdminSv', TOKEN, op, d);
@@ -319,6 +423,12 @@ document.addEventListener('click', async e => {
   if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}); }
   if (act === 'atab') { ATAB = el.dataset.t; render(); }
   if (act === 'save-svs') saveSvs();
+  if (act === 'pmode') { PMODE = el.dataset.m; render(); }
+  if (act === 'pro-add') proAdd();
+  if (act === 'pro-upload') proUpload();
+  if (act === 'pro-tpl') proTpl();
+  if (act === 'pro-save') proSave();
+  if (act === 'pro-del') { if (confirmDel(el)) proCall('del', {id: el.dataset.id}).then(r => { if (r) { delete PPEND[el.dataset.id]; load(); toast('اتحذف'); } }); }
   if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
   if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
   if (act === 'add') {
@@ -333,6 +443,8 @@ function confirmDel(el){ return el.dataset.armed === '1' || (el.dataset.armed = 
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.closest && el.closest('tr.svrow') && el.dataset.k) { svDirty(); return; }
+  if (el.id === 'p-file') { readUp(el.files[0]); return; }
+  if (el.dataset && el.dataset.pf) { const id = el.dataset.id, f = el.dataset.pf, p = D.roster.find(x => x.id === id) || {}, pv = PPEND[id] = PPEND[id] || {}; if (String(p[f] ?? '') === el.value) delete pv[f]; else pv[f] = el.value; if (!Object.keys(pv).length) delete PPEND[id]; render(); return; }
   if (el.id === 'f-date' && el.value) { if (Object.keys(PEND).length && !confirm('في تعديلات متحفظتش، هتتلغي. تكمل؟')) { el.value = DATE; return; } PEND = {}; DATE = el.value; load(); return; }
   const f = el.dataset && el.dataset.f;
   if (f) { const key = el.dataset.sv + '|' + el.dataset.pid, row = D.rows.find(x => x.sv + '|' + x.pid === key) || {}; const pv = PEND[key] = PEND[key] || {}; if (String(row[f] ?? '') === el.value) delete pv[f]; else pv[f] = el.value; pv.__auto = el.dataset.auto === '1'; if (Object.keys(pv).length === 1) delete PEND[key]; render(); }
