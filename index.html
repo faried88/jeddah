@@ -85,6 +85,8 @@
   .row .tab{font-size:12px;padding:2px 6px;flex:none}
   .row .seg button{padding:4px 5px;font-size:11px}
   .card .ghost{white-space:nowrap}
+  .frow th{padding:4px 6px;background:#fff}
+  .flt-in{width:100%;min-width:70px;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:400}
   .citycols{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:6px}
   .ccol{flex:0 0 auto;min-width:150px;display:flex;flex-direction:column;gap:6px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px;padding:8px}
   .chead{font-weight:700;text-align:center;padding-bottom:6px;border-bottom:1px solid var(--line)}
@@ -268,7 +270,7 @@ function attView(){
       <div class="citycols">${CITIES.concat([...new Set(D.svs.map(s => s.city || 'Jeddah'))].filter(c => !CITIES.includes(c))).map(c => { const l = D.svs.filter(s => (s.city || 'Jeddah') === c); if (!l.length) return ''; return `<div class="ccol"><div class="chead">${esc(cityAr(c))} <small>${l.filter(s => s.saved).length}/${l.length}</small></div>` + l.map(s => s.saved ? `<span class="pill sent">✓ ${esc(s.ar || s.sv)} · ${s.n}</span>` : `<span class="pill wait">⏳ ${esc(s.ar || s.sv)}</span>`).join('') + '</div>'; }).join('')}</div></div>
     <button class="primary" data-act="excel" ${D.rows.length ? '' : 'disabled'} style="max-width:320px;margin-bottom:14px">⬇ تحميل Excel</button>
     <div class="savebar"><button class="savebtn" data-act="save-edits" ${nPend ? '' : 'disabled'}>💾 حفظ${nPend ? ' (' + nPend + ')' : ''}</button>${nPend ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}</div>
-    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>
+    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>
     ${rows}
     <tr class="addrow"><td></td><td></td><td><select id="a-sv"><option value="">المشرف…</option>${svOpts('')}</select></td>
       <td><select id="a-pid"><option value="">البروموتر…</option>${proOpts('')}</select></td>
@@ -341,7 +343,7 @@ function prosView(){
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوية</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
     <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
-    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function upPreview(){
   const have = new Set(D.roster.map(p => p.name.trim().toLowerCase()));
@@ -455,7 +457,23 @@ function render(){
   const app = document.getElementById('app');
   if (!TOKEN || !D) { app.innerHTML = loginView(); return; }
   app.innerHTML = MODE === 'admin' ? adminView() : (CHOOSE ? chooseView() : PULL ? pullView() : svView());
+  if (MODE === 'admin') addFilters();
 }
+/* ---------- بحث فوق أعمدة الجداول ---------- */
+var FLT = {};
+function addFilters(){
+  document.querySelectorAll('table.flt').forEach(tb => {
+    const ths = [...tb.tHead.rows[0].cells], tr = document.createElement('tr'); tr.className = 'frow';
+    ths.forEach((th, i) => { const c = document.createElement('th'); if (th.textContent.trim()) { const k = ATAB + i; c.innerHTML = `<input class="flt-in" data-k="${k}" data-i="${i}" placeholder="بحث…" value="${esc(FLT[k] || '')}">`; } tr.appendChild(c); });
+    tb.tHead.appendChild(tr); applyFlt(tb);
+  });
+}
+function cellText(td){ if (!td) return ''; const s = td.querySelector('select'); return (s ? ((s.options[s.selectedIndex] || {}).text || '') : td.textContent).toLowerCase(); }
+function applyFlt(tb){
+  const ins = [...tb.querySelectorAll('.flt-in')].filter(x => x.value.trim());
+  [...tb.tBodies[0].rows].forEach(tr => { if (tr.classList.contains('addrow')) return; tr.style.display = ins.every(x => cellText(tr.cells[+x.dataset.i]).includes(x.value.trim().toLowerCase())) ? '' : 'none'; });
+}
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('flt-in')) { FLT[e.target.dataset.k] = e.target.value; applyFlt(e.target.closest('table')); } });
 
 /* ---------- excel ---------- */
 const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
