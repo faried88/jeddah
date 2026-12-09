@@ -213,8 +213,8 @@ function chooseView(){
 function pullView(){
   if (!PULL.sv) return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>سحب بروموتر من فريق آخر</h1>
     <p style="color:#6b7385;margin-top:-6px">اختر المشرف الذي تريد السحب من فريقه</p>
-    ${PULL.list.map(s => `<button class="big-btn" data-act="pull-sv" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)} · ${s.pros.length} بروموتر</small></span><span>‹</span></button>`).join('') || '<div class="card">لا يوجد بروموترز لدى مشرفين آخرين في مدينتك</div>'}</div>`;
-  const s = PULL.list.find(x => x.sv === PULL.sv) || {pros: []}, n = PULL.pick.size;
+    ${PULL.list.map(s => `<button class="big-btn" data-act="pull-sv" data-sv="${esc(s.k)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)} · ${s.pros.length} بروموتر${s.of ? ' · يمسك فريق ' + esc(s.ofAr || s.of) : ''}${s.orphan ? ' · بدون مشرف اليوم' : ''}</small></span><span>‹</span></button>`).join('') || '<div class="card">لا يوجد بروموترز لدى مشرفين آخرين في مدينتك</div>'}</div>`;
+  const s = PULL.list.find(x => x.k === PULL.sv) || {pros: []}, n = PULL.pick.size;
   return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>${esc(s.ar || s.sv)}</h1>
     <p style="color:#6b7385;margin-top:-6px">حدّد من تريد سحبه إلى فريقك، ثم اختر: اليوم فقط أو دائمًا</p>
     <div class="modebar"><button class="primary" data-act="pull-go" data-m="today" ${n ? '' : 'disabled'}>اليوم فقط (${n})</button><button class="primary alt" data-act="pull-go" data-m="perm" ${n ? '' : 'disabled'}>دائمًا (${n})</button></div>
@@ -227,7 +227,7 @@ function svView(){
   return `<div class="phone"><button class="back" data-act="sv-back">→ رجوع</button><div class="top"><h1>${esc(D.ar || D.sv)}</h1></div>
     <div class="dateRow"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
     <div class="card teamcard" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b>${D.teamToday ? ' <small style="color:#b07800">(اليوم فقط)</small>' : ''}</div><div class="tbtns"><button class="ghost tbtn" data-act="team">تغيير الفريق</button><button class="ghost tbtn" data-act="pull">سحب بروموتر من فريق آخر</button></div></div>
-    ${D.saved ? `<div class="ok">✓ تم الحفظ لهذا اليوم الساعة ${esc(D.saved)}</div>` : ''}
+    ${D.saved ? `<div class="ok">✓ ${D.saved === 'إدارة' ? 'تم التسجيل من الإدارة لهذا اليوم' : 'تم الحفظ لهذا اليوم الساعة ' + esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
       <div class="chk ${sel.has(p.id) ? 'on' : ''}">✓</div>
