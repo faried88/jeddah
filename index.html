@@ -58,6 +58,9 @@
   .dateRow{display:flex;gap:10px;align-items:center;margin-bottom:14px}
   .dateRow .date{margin:0;flex:1;min-width:0}
   .dayname{font-weight:600;font-size:18px;color:var(--pri);white-space:nowrap}
+  .row{gap:8px}
+  .row .tab{font-size:12px;padding:2px 6px;flex:none}
+  .row .seg button{padding:4px 6px}
   #picker{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px}
   #pk-q{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:15px}
   #pk-list{max-height:280px;overflow:auto}
@@ -164,6 +167,7 @@ function svView(){
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
       <div class="chk ${sel.has(p.id) ? 'on' : ''}">✓</div>
       <div class="grow name">${esc(p.ar || p.name)}</div>
+      <span class="tab">${esc(st(p.tab))}</span>
       <div class="seg">${PROJS.map(x => `<button class="${x === PSEL[p.id] ? 'on' : ''}" data-act="sproj" data-id="${esc(p.id)}" data-p="${esc(x)}">${PCODE[x]}</button>`).join('')}</div></div>`).join('') || '<p style="color:#6b7385;text-align:center">لا يوجد بروموترز</p>'}
     </div>
     <button class="primary" data-act="save">حفظ (${n})</button></div>`;
