@@ -468,7 +468,7 @@ document.addEventListener('click', async e => {
   if (act === 'pro-upload') proUpload();
   if (act === 'pro-tpl') proTpl();
   if (act === 'pro-save') proSave();
-  if (act === 'pro-tog') { const id = el.dataset.id, p = D.roster.find(x => x.id === id) || {}, pv = PPEND[id] = PPEND[id] || {}, cur = 'active' in pv ? pv.active : p.active !== false; if (!cur === (p.active !== false)) delete pv.active; else pv.active = !cur; if (!Object.keys(pv).length) delete PPEND[id]; render(); }
+  if (act === 'pro-tog') { const id = el.dataset.id, p = D.roster.find(x => x.id === id); if (!p) return; const nv = p.active === false; p.active = nv; render(); proCall('edit', {id, active: nv}).then(r => { if (!r) { p.active = !nv; render(); } else { toast(nv ? 'بقى أكتف ✓' : 'بقى مش أكتف'); load(); } }); }
   if (act === 'pro-del') { if (confirmDel(el)) proCall('del', {id: el.dataset.id}).then(r => { if (r) { delete PPEND[el.dataset.id]; load(); toast('اتحذف'); } }); }
   if (act === 'sv-del') { if (confirmDel(el)) svOp('del', {sv: el.dataset.old, to: el.closest('tr').querySelector('.mv').value}); }
   if (act === 'sv-add') { svOp('add', {sv: document.getElementById('n-sv').value, ar: document.getElementById('n-ar').value, city: document.getElementById('n-city').value}); }
