@@ -106,12 +106,13 @@ function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
   return `<div class="phone"><div class="top"><h1>${esc(D.ar || D.sv)}</h1><button class="ghost" data-act="logout">خروج</button></div>
     <input type="date" class="date" id="f-date" value="${esc(DATE)}">
+    <div class="card" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b></div><button class="ghost" data-act="team">اختيار فريق آخر</button></div>
     ${D.saved ? `<div class="ok">✓ تم الحفظ لهذا اليوم الساعة ${esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
       <div class="chk ${sel.has(p.id) ? 'on' : ''}">✓</div>
       <div class="grow"><div class="name">${esc(p.ar || p.name)}</div><div class="en">${esc(p.name)}</div></div>
-      <span class="tab">${esc(st(p.tab))}</span></div>`).join('')}
+      <span class="tab">${esc(st(p.tab))}</span></div>`).join('') || '<p style="color:#6b7385;text-align:center">لا يوجد بروموترز</p>'}
     </div>
     <button class="primary" data-act="save">حفظ (${n})</button></div>`;
 }
@@ -128,10 +129,17 @@ function adminView(){
     </tbody></table></div>`;
 }
 
+let CHOOSE = false;
+const svAr = sv => { const s = (D && D.svList || []).find(x => x.sv === sv); return s ? (s.ar || s.sv) : sv; };
+function chooseView(){
+  return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>اختر الفريق</h1>
+    ${D.svList.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>${s.sv === D.teamSv ? '✓' : '‹'}</span></button>`).join('')}</div>`;
+}
+
 function render(){
   const app = document.getElementById('app');
   if (!TOKEN || !D) { app.innerHTML = loginView(); return; }
-  app.innerHTML = MODE === 'admin' ? adminView() : svView();
+  app.innerHTML = MODE === 'admin' ? adminView() : (CHOOSE ? chooseView() : svView());
 }
 
 function excel(){
@@ -154,10 +162,13 @@ document.addEventListener('click', async e => {
     if (r.error) { err = r.error; render(); return; }
     err = ''; saveTok(r.token); load();
   }
-  if (act === 'logout') { call('logout', TOKEN); saveTok(null); D = null; pickSv = null; render(); }
+  if (act === 'logout') { call('logout', TOKEN); saveTok(null); D = null; pickSv = null; CHOOSE = false; render(); }
   if (act === 'refresh') load();
   if (act === 'toggle') { const id = el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   if (act === 'save') load(Array.from(sel));
+  if (act === 'team') { CHOOSE = true; render(); }
+  if (act === 'team-back') { CHOOSE = false; render(); }
+  if (act === 'pickteam') { const r = await call('sPickTeam', TOKEN, el.dataset.sv); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم تغيير الفريق'); }
   if (act === 'excel') excel();
 });
 document.addEventListener('change', e => { if (e.target.id === 'f-date' && e.target.value) { DATE = e.target.value; load(); } });
