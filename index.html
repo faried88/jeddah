@@ -327,7 +327,7 @@ function prosView(){
       <input type="file" id="p-file" accept=".xlsx,.xls,.csv">
       <button class="ghost" data-act="pro-tpl">⬇ تحميل القائمة الحالية (يمكنك تعديلها ثم رفعها)</button>
       <div id="p-prev">${UP ? upPreview() : ''}</div>
-      <small class="hint">إذا كان البروموتر موجودًا مسبقًا تُستبدل بياناته (المشرف، المشروع، التابلت) بالبيانات الجديدة، وإذا لم يكن المشرف موجودًا يُضاف مع مدينته.</small></div>`;
+      <small class="hint">إذا كان البروموتر موجودًا مسبقًا تُستبدل بياناته (المشرف، المشروع، التابلت) بالبيانات الجديدة، وإذا كان اسم المشرف غير موجود في النظام يُرفض السطر، فيجب إضافة المشرف أولًا من تبويب المشرفين.</small></div>`;
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوية</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
     <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
@@ -361,6 +361,7 @@ async function readUp(f){
       o.sv = svMap.get(o.sv.toLowerCase()) || o.sv; o.proj = projName(o.proj); o.tab = tabName(o.tab);
       if (!o.name) return;
       if (!o.sv) { errs.push(`سطر ${line}: ${o.name} — لا يوجد مشرف`); return; }
+      if (!svMap.has(o.sv.toLowerCase())) { errs.push(`سطر ${line}: ${o.name} — اسم المشرف غير موجود (${o.sv})، أضِفه أولًا من تبويب المشرفين`); return; }
       if (!o.proj) { o.proj = projFor(o.name, o.sv); o.guess = true; }
       if (!o.proj) { errs.push(`سطر ${line}: ${o.name} — لا يوجد مشروع ولا يمكن تحديده`); return; }
       rows.push(o);
