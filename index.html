@@ -208,21 +208,19 @@ function loginView(){
 /* ---------- supervisor ---------- */
 const svAr = sv => { const s = (D && D.svList || []).find(x => x.sv === sv); return s ? (s.ar || s.sv) : sv; };
 function chooseView(){
-  if (!CMODE) return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>تغيير الفريق</h1>
-    <p style="color:#6b7385;margin-top:-6px">اختر نوع التغيير أولًا</p>
-    <div class="modebar"><button class="primary" data-act="cmode" data-m="today">اليوم فقط</button><button class="primary alt" data-act="cmode" data-m="perm">دائمًا</button></div></div>`;
-  return `<div class="phone"><button class="back" data-act="cmode-back">→ رجوع</button><h1>اختر الفريق</h1>
-    <p style="color:#6b7385;margin-top:-6px">${CMODE === 'today' ? 'التغيير لليوم فقط' : 'التغيير دائم'}</p>
-    ${D.svList.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${s.sv === D.sv ? 'فريقي' : esc(s.ar || s.sv)}<small>${esc(s.sv)}${s.of && s.of !== s.sv ? ' · يمسك فريق ' + esc(s.ofAr || s.of) : ''}${s.sv === D.teamSv ? ' · الفريق الحالي' : ''}</small></span><span>‹</span></button>`).join('')}</div>`;
+  const me = D.svList.find(s => s.sv === D.sv) || {}, list = D.svList.filter(s => s.sv !== D.sv && (s.city || 'Jeddah') === (me.city || 'Jeddah'));
+  return `<div class="phone"><button class="back" data-act="team-back">→ رجوع</button><h1>تغيير الفريق</h1>
+    <p style="color:#6b7385;margin-top:-6px">اختر المشرف؛ سينتقل فريقه بالكامل إلى اسمك</p>
+    ${list.map(s => `<button class="big-btn" data-act="pickteam" data-sv="${esc(s.sv)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)}</small></span><span>‹</span></button>`).join('') || '<div class="card">لا يوجد مشرفون آخرون في مدينتك</div>'}</div>`;
 }
 function pullView(){
   if (!PULL.sv) return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>سحب بروموتر من فريق آخر</h1>
     <p style="color:#6b7385;margin-top:-6px">اختر المشرف الذي تريد السحب من فريقه</p>
-    ${PULL.list.map(s => `<button class="big-btn" data-act="pull-sv" data-sv="${esc(s.k)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)} · ${s.pros.length} بروموتر${s.of ? ' · يمسك فريق ' + esc(s.ofAr || s.of) : ''}${s.orphan ? ' · بدون مشرف اليوم' : ''}</small></span><span>‹</span></button>`).join('') || '<div class="card">لا يوجد بروموترز لدى مشرفين آخرين في مدينتك</div>'}</div>`;
+    ${PULL.list.map(s => `<button class="big-btn" data-act="pull-sv" data-sv="${esc(s.k)}"><span>${esc(s.ar || s.sv)}<small>${esc(s.sv)} · ${s.pros.length} بروموتر${s.orphan ? ' · بدون مشرف' : ''}</small></span><span>‹</span></button>`).join('') || '<div class="card">لا يوجد بروموترز لدى مشرفين آخرين في مدينتك</div>'}</div>`;
   const s = PULL.list.find(x => x.k === PULL.sv) || {pros: []}, n = PULL.pick.size;
   return `<div class="phone"><button class="back" data-act="pull-back">→ رجوع</button><h1>${esc(s.ar || s.sv)}</h1>
-    <p style="color:#6b7385;margin-top:-6px">حدّد من تريد سحبه إلى فريقك، ثم اختر: اليوم فقط أو دائمًا</p>
-    <div class="modebar"><button class="primary" data-act="pull-go" data-m="today" ${n ? '' : 'disabled'}>اليوم فقط (${n})</button><button class="primary alt" data-act="pull-go" data-m="perm" ${n ? '' : 'disabled'}>دائمًا (${n})</button></div>
+    <p style="color:#6b7385;margin-top:-6px">حدّد من تريد سحبه إلى فريقك</p>
+    <div class="modebar"><button class="primary" data-act="pull-go" ${n ? '' : 'disabled'}>سحب إلى فريقي (${n})</button></div>
     <div class="card" style="padding:4px 12px">${s.pros.map(p => `<div class="row ${PULL.pick.has(p.id) ? '' : 'off'}" data-act="pull-tog" data-id="${esc(p.id)}">
       <div class="chk ${PULL.pick.has(p.id) ? 'on' : ''}">✓</div><div class="grow name">${esc(short3(p.ar || p.name))}</div>
       <span class="tab">${esc(st(p.tab))}</span><span class="tab">${esc(PCODE[p.proj] || p.proj)}</span></div>`).join('')}</div></div>`;
@@ -231,7 +229,7 @@ function svView(){
   const n = D.team.filter(p => sel.has(p.id)).length;
   return `<div class="phone"><button class="back" data-act="sv-back">→ رجوع</button><div class="top"><h1>${esc(D.ar || D.sv)}</h1></div>
     <div class="dateRow"><input type="date" class="date" id="f-date" value="${esc(DATE)}"><span class="dayname">${dayAr(DATE)}</span></div>
-    <div class="card teamcard" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? (D.teamSv === D.sv || !D.teamToday ? 'فريقي' : esc(svAr(D.teamSv))) : 'لا يوجد'}</b>${D.teamToday ? ' <small style="color:#b07800">(اليوم فقط)</small>' : ''}</div><div class="tbtns"><button class="ghost tbtn" data-act="team">تغيير الفريق</button><button class="ghost tbtn" data-act="pull">سحب بروموتر من فريق آخر</button></div></div>
+    <div class="card teamcard" style="display:flex;align-items:center;gap:10px;padding:12px"><div class="grow">الفريق: <b>${D.teamSv ? 'فريقي' : 'لا يوجد'}</b></div><div class="tbtns"><button class="ghost tbtn" data-act="team">تغيير الفريق</button><button class="ghost tbtn" data-act="pull">سحب بروموتر من فريق آخر</button></div></div>
     ${D.saved ? `<div class="ok">✓ ${D.saved === 'إدارة' ? 'تم التسجيل من الإدارة لهذا اليوم' : 'تم الحفظ لهذا اليوم الساعة ' + esc(D.saved)}</div>` : ''}
     <div class="card" style="padding:4px 12px">
     ${D.team.map(p => `<div class="row ${sel.has(p.id) ? '' : 'off'}" data-act="toggle" data-id="${esc(p.id)}">
@@ -531,11 +529,9 @@ document.addEventListener('click', async e => {
   if (act === 'pull-sv') { PULL.sv = el.dataset.sv; PULL.pick = new Set(); render(); }
   if (act === 'pull-back') { if (PULL.sv) { PULL.sv = null; PULL.pick = new Set(); } else PULL = null; render(); }
   if (act === 'pull-tog') { const id = el.dataset.id; PULL.pick.has(id) ? PULL.pick.delete(id) : PULL.pick.add(id); render(); }
-  if (act === 'pull-go') { const ids = Array.from(PULL.pick); const m = el.dataset.m; if (m === 'perm' && !confirm('سيُنقل البروموترز المحددون إلى فريقك بشكل دائم. هل تريد المتابعة؟')) return; const r = await call('sPull', TOKEN, 'pull', ids, DATE, m); if (r && r.error) { toast(r.error); return; } PULL = null; await load(); (r.ids || ids).forEach(id => sel.add(id)); render(); toast(`تم سحب ${r.n} إلى فريقك — حدّد المشروع ثم اضغط حفظ`); }
+  if (act === 'pull-go') { const ids = Array.from(PULL.pick); if (!confirm('سيُنقل البروموترز المحددون إلى فريقك. هل تريد المتابعة؟')) return; const r = await call('sPull', TOKEN, 'pull', ids, DATE); if (r && r.error) { toast(r.error); return; } PULL = null; await load(); (r.ids || ids).forEach(id => sel.add(id)); render(); toast(`تم سحب ${r.n} إلى فريقك — حدّد المشروع ثم اضغط حفظ`); }
   if (act === 'team-back') { CHOOSE = false; CSEL = null; CMODE = null; render(); }
-  if (act === 'cmode') { CMODE = el.dataset.m; render(); }
-  if (act === 'cmode-back') { CMODE = null; render(); }
-  if (act === 'pickteam') { const m = CMODE, sv = el.dataset.sv; if (!m) return; if (m === 'perm' && !confirm('سيبقى هذا الفريق معك بشكل دائم حتى يغيّره أحد. هل تريد المتابعة؟')) return; const r = await call('sPickTeam', TOKEN, sv, m, DATE); if (r && r.error) { toast(r.error); return; } CHOOSE = false; CMODE = null; await load(); toast(m === 'today' ? 'تم تغيير الفريق لليوم فقط' : 'تم تغيير الفريق بشكل دائم'); }
+  if (act === 'pickteam') { const sv = el.dataset.sv; if (!confirm('سينتقل فريق ' + svAr(sv) + ' بالكامل إلى اسمك. هل تريد المتابعة؟')) return; const r = await call('sPickTeam', TOKEN, sv, '', DATE); if (r && r.error) { toast(r.error); return; } CHOOSE = false; await load(); toast('تم نقل ' + (r.n || 0) + ' بروموتر إلى فريقك'); }
   if (act === 'del') { if (confirmDel(el)) rowOp('del', {sv: el.dataset.sv, pid: el.dataset.pid, auto: el.dataset.auto === '1'}); }
   if (act === 'atab') { ATAB = el.dataset.t; render(); }
   if (act === 'save-svs') saveSvs();
