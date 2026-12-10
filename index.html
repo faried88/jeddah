@@ -586,12 +586,12 @@ document.addEventListener('mousedown', e => { if (e.target.closest('select')) e.
 function openPicker(s){
   closePicker();
   const items = [...s.options].map(o => ({v: o.value, t: o.text, g: o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : ''}));
-  const r = s.getBoundingClientRect(), W = Math.min(Math.max(r.width, 260), innerWidth - 16);
+  const r = s.getBoundingClientRect(), few = items.length <= 8, W = Math.min(Math.max(r.width, few ? 110 : 260), innerWidth - 16), H = few ? items.length * 38 + 20 : 320;
   const box = document.createElement('div'); box.id = 'picker';
-  box.innerHTML = '<input id="pk-q" placeholder="بحث…" autocomplete="off"><div id="pk-list"></div>';
+  box.innerHTML = (few ? '<input id="pk-q" style="display:none">' : '<input id="pk-q" placeholder="بحث…" autocomplete="off">') + '<div id="pk-list"></div>';
   box.style.width = W + 'px';
-  box.style.left = Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px';
-  box.style.top = (innerHeight - r.bottom > 320 ? r.bottom + 2 : Math.max(8, r.top - 322)) + 'px';
+  box.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + 'px';
+  box.style.top = (innerHeight - r.bottom > H ? r.bottom + 2 : Math.max(8, r.top - H - 2)) + 'px';
   document.body.appendChild(box);
   const q = box.querySelector('#pk-q'), list = box.querySelector('#pk-list');
   const rank = (t, k) => { t = t.toLowerCase(); return t.startsWith(k) ? 0 : t.split(/\s+/).some(w => w.startsWith(k)) ? 1 : 2; };
@@ -602,13 +602,14 @@ function openPicker(s){
     list.innerHTML = f.slice(0, 400).map(i => `<div class="pk-i ${i.v === s.value ? 'on' : ''}" data-v="${esc(i.v)}"><span>${esc(i.t)}</span>${i.g ? `<small>${esc(i.g)}</small>` : ''}</div>`).join('') || '<div class="pk-none">لا توجد نتائج</div>';
   };
   const pick = v => { closePicker(); if (s.value !== v) { s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); } };
-  draw(); q.focus();
+  draw(); if (!few) q.focus({preventScroll: true});
   q.addEventListener('input', draw);
   q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const f = list.querySelector('.pk-i'); if (f) pick(f.dataset.v); } if (ev.key === 'Escape') closePicker(); });
   list.addEventListener('click', ev => { const it = ev.target.closest('.pk-i'); if (it) { ev.preventDefault(); pick(it.dataset.v); } });
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
 }
 function outside(e){ const b = document.getElementById('picker'); if (b && !b.contains(e.target) && !e.target.closest('select')) closePicker(); }
+window.addEventListener('scroll', e => { const b = document.getElementById('picker'); if (b && !b.contains(e.target)) closePicker(); }, true);
 function closePicker(){ const b = document.getElementById('picker'); if (b) b.remove(); document.removeEventListener('pointerdown', outside, true); }
 window.addEventListener('resize', closePicker);
 
