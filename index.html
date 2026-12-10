@@ -343,7 +343,7 @@ function prosView(){
       <small class="hint">إذا كان البروموتر موجودًا مسبقًا تُستبدل بياناته (المشرف، المشروع، التابلت) بالبيانات الجديدة، وإذا كان اسم المشرف غير موجود في النظام يُرفض السطر، فيجب إضافة المشرف أولًا من تبويب المشرفين.</small></div>`;
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوية</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
-    <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
+    <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<button class="ghost" data-act="pro-full">⬇ تنزيل القائمة كاملة</button><span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
     <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function upPreview(){
@@ -481,28 +481,37 @@ const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
 const GIRLS_SV = 'Mashael Hamed';
 const isGirls = r => ((D.roster || []).find(p => p.id === (r.pid || r.id)) || {}).sv === GIRLS_SV;
 const projRank = r => (r.city === 'Jeddah' && isGirls(r) ? -10 : 0) + (PRANK[r.proj] ?? 3);
-function sortRows(){
+function sortList(rows){
   const first = {}, cnt = {}, key = r => r.city + '|' + r.sv;
-  D.rows.forEach((r, i) => { const k = key(r); if (!(k in first)) first[k] = i; (cnt[k] = cnt[k] || {})[r.proj] = (cnt[k][r.proj] || 0) + 1; });
+  rows.forEach((r, i) => { const k = key(r); if (!(k in first)) first[k] = i; (cnt[k] = cnt[k] || {})[r.proj] = (cnt[k][r.proj] || 0) + 1; });
   const svRank = r => { const c = cnt[key(r)] || {}; const top = Object.keys(c).sort((x, y) => c[y] - c[x])[0]; return PRANK[top] ?? 3; };
   const SECOND_SV = 'Mohammed Islaam';
   const g = r => r.city !== 'Jeddah' ? 2 : isGirls(r) ? 0 : r.sv === SECOND_SV ? 1 : 2, pr = r => PRANK[r.proj] ?? 3;
-  D.rows = D.rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || g(a[0]) - g(b[0]) || svRank(a[0]) - svRank(b[0]) || first[key(a[0])] - first[key(b[0])] || pr(a[0]) - pr(b[0]) || a[1] - b[1]).map(x => x[0]);
+  return rows.map((r, i) => [r, i]).sort((a, b) => cityIdx(a[0].city) - cityIdx(b[0].city) || g(a[0]) - g(b[0]) || svRank(a[0]) - svRank(b[0]) || first[key(a[0])] - first[key(b[0])] || pr(a[0]) - pr(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
-function excel(){
-  sortRows();
+function sortRows(){ D.rows = sortList(D.rows); }
+/** ملف إكسل بنفس شكل ملف التحميل اليومي */
+function writeX(rows, sheet, file){
   const col = svColor();
   const head = ['City', 'Project', 'SV', 'Promoter', 'Tablet #'];
-  const aoa = [head].concat(D.rows.map(r => [r.city, r.proj, r.sv, r.promoter, r.tab]));
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(rows.map(r => [r.city, r.proj, r.sv, r.promoter, r.tab])));
   ws['!cols'] = [{wch: 14}, {wch: 14}, {wch: 24}, {wch: 32}, {wch: 13}];
   const border = {top: {style: 'thin', color: {rgb: 'C9CED6'}}, bottom: {style: 'thin', color: {rgb: 'C9CED6'}}, left: {style: 'thin', color: {rgb: 'C9CED6'}}, right: {style: 'thin', color: {rgb: 'C9CED6'}}};
   head.forEach((h, c) => { ws[XLSX.utils.encode_cell({r: 0, c})].s = {font: {bold: true, color: {rgb: 'FFFFFF'}}, fill: {fgColor: {rgb: '0F7B6C'}}, alignment: {horizontal: 'center'}, border}; });
-  D.rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {font: {bold: true}, fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
+  rows.forEach((r, i) => head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({r: i + 1, c})]; if (cell) cell.s = {font: {bold: true}, fill: {fgColor: {rgb: col[r.sv] || 'FFFFFF'}}, border}; }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Daily Promoter');
+  XLSX.utils.book_append_sheet(wb, ws, sheet);
+  XLSX.writeFile(wb, file);
+}
+function excel(){
+  sortRows();
   const [y, m, d] = DATE.split('-');
-  XLSX.writeFile(wb, `Daily Promoter ${d}-${m}-${y}.xlsx`);
+  writeX(D.rows, 'Daily Promoter', `Daily Promoter ${d}-${m}-${y}.xlsx`);
+}
+function proFull(){
+  const rows = sortList(prosList().filter(p => p.active !== false).map(p => ({pid: p.id, city: p.city, proj: p.proj, sv: p.sv, promoter: p.name, tab: p.tab})));
+  const n = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), [y, m, d] = n.split('-');
+  writeX(rows, 'Promoters', `Promoters List ${d}-${m}-${y}.xlsx`);
 }
 
 /* ---------- events ---------- */
@@ -539,6 +548,7 @@ document.addEventListener('click', async e => {
   if (act === 'pro-add') proAdd();
   if (act === 'pro-upload') proUpload();
   if (act === 'pro-tpl') proTpl();
+  if (act === 'pro-full') proFull();
   if (act === 'pro-save') proSave();
   if (act === 'pro-tog') { const id = el.dataset.id, p = D.roster.find(x => x.id === id); if (!p) return; const nv = p.active === false; p.active = nv; render(); proCall('edit', {id, active: nv}).then(r => { if (!r) { p.active = !nv; render(); } else { toast(nv ? 'أصبح نشطًا ✓' : 'أصبح غير نشط'); load(); } }); }
   if (act === 'pro-del') { if (confirmDel(el)) proCall('del', {id: el.dataset.id}).then(r => { if (r) { delete PPEND[el.dataset.id]; load(); toast('تم الحذف'); } }); }
