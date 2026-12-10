@@ -315,7 +315,7 @@ const svGroupOpts = cur => CITIES.concat([...new Set(D.svs.map(s => s.city || 'J
 const tabSel = cur => (cur && !TABS.includes(cur) ? opt(cur, cur, cur) : '') + '<option value="">—</option>' + TABS.map(t => opt(t, t, cur)).join('');
 function prosList(){
   const ord = {}; D.svs.forEach((s, i) => { ord[s.sv] = i; });
-  return D.roster.map(p => ({...p, city: svCityOf(p.sv)})).sort((a, b) => cityIdx(a.city) - cityIdx(b.city) || (a.city === 'Jeddah' && a.sv === GIRLS_SV ? 0 : 1) - (b.city === 'Jeddah' && b.sv === GIRLS_SV ? 0 : 1) || (ord[a.sv] ?? 999) - (ord[b.sv] ?? 999) || projRank(a) - projRank(b) || a.name.localeCompare(b.name));
+  return D.roster.map(p => ({...p, city: svCityOf(p.sv)})).sort((a, b) => cityIdx(a.city) - cityIdx(b.city) || (a.city === 'Jeddah' && a.gender === 'بنت' ? 0 : 1) - (b.city === 'Jeddah' && b.gender === 'بنت' ? 0 : 1) || (ord[a.sv] ?? 999) - (ord[b.sv] ?? 999) || projRank(a) - projRank(b) || a.name.localeCompare(b.name));
 }
 function prosView(){
   const col = svColor(), nP = Object.keys(PPEND).length, list = prosList();
@@ -325,12 +325,14 @@ function prosView(){
       <td><select data-pf="proj" ${c('proj')} ${k}>${PROJS.map(x => opt(x, PCODE[x], v('proj'))).join('')}</select></td>
       <td><select data-pf="sv" ${c('sv')} ${k}>${svGroupOpts(v('sv'))}</select></td>
       <td class="pname">${esc(p.name)}</td>
+      <td><select data-pf="gender" ${c('gender')} ${k}>${['ولد', 'بنت'].map(x => opt(x, x, v('gender') || 'ولد')).join('')}</select></td>
       <td><select data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
       <td class="acts"><button class="tog ${on ? 'on' : ''} ${'active' in pv ? 'chg' : ''}" data-act="pro-tog" ${k} title="${on ? 'نشط' : 'غير نشط'}"><i></i></button><button class="x" data-act="pro-del" ${k} title="حذف نهائي">✕</button></td></tr>`; }).join('');
   const man = `<div class="card pform">
       <input id="p-name" class="inp" dir="ltr" placeholder="Promoter name (English)">
       <input id="p-ar" class="inp" dir="rtl" placeholder="الاسم بالعربي (اختياري)">
       <select id="p-sv"><option value="">المشرف…</option>${svGroupOpts('')}</select>
+      <select id="p-gender"><option value="ولد">ولد</option><option value="بنت">بنت</option></select>
       <select id="p-proj">${PROJS.map(x => opt(x, PCODE[x], 'Davidoff')).join('')}</select>
       <select id="p-tab"><option value="">التابلت…</option>${TABS.map(t => opt(t, t, '')).join('')}</select>
       <button class="primary" data-act="pro-add">＋ إضافة</button>
@@ -344,7 +346,7 @@ function prosView(){
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوية</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
     <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<button class="ghost" data-act="pro-full">⬇ تنزيل القائمة كاملة</button><span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
-    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>النوع</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function upPreview(){
   const have = new Set(D.roster.map(p => p.name.trim().toLowerCase()));
@@ -427,7 +429,7 @@ async function proAdd(){
   const g = id => document.getElementById(id).value.trim();
   if (!g('p-name')) { toast('اكتب اسم البروموتر'); return; }
   if (!g('p-sv')) { toast('اختر المشرف'); return; }
-  const row = {name: g('p-name'), ar: g('p-ar'), sv: g('p-sv'), city: svCityOf(g('p-sv')), proj: g('p-proj'), tab: g('p-tab')};
+  const row = {name: g('p-name'), ar: g('p-ar'), sv: g('p-sv'), city: svCityOf(g('p-sv')), proj: g('p-proj'), tab: g('p-tab'), gender: g('p-gender')};
   if (!dupWarn([row])) return;
   const r = await proCall('upsert', {rows: [row]}); if (!r) return;
   if (r.errors && r.errors.length) { toast(r.errors[0]); return; }
@@ -479,7 +481,7 @@ document.addEventListener('input', e => { if (e.target.classList && e.target.cla
 /* ---------- excel ---------- */
 const PRANK = {'Davidoff': 0, 'West': 1, 'DP Activation': 2};
 const GIRLS_SV = 'Mashael Hamed';
-const isGirls = r => ((D.roster || []).find(p => p.id === (r.pid || r.id)) || {}).sv === GIRLS_SV;
+const isGirls = r => ((D.roster || []).find(p => p.id === (r.pid || r.id)) || {}).gender === 'بنت';
 const projRank = r => (r.city === 'Jeddah' && isGirls(r) ? -10 : 0) + (PRANK[r.proj] ?? 3);
 function sortList(rows){
   const first = {}, cnt = {}, key = r => r.city + '|' + r.sv;
