@@ -524,7 +524,7 @@ document.addEventListener('click', async e => {
   if (act === 'sproj') { PSEL[el.dataset.id] = el.dataset.p; sel.add(el.dataset.id); render(); return; }
   if (act === 'toggle') { const id = el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   if (act === 'save') load(Array.from(sel));
-  if (act === 'team') { CHOOSE = true; render(); }
+  if (act === 'team') { if (D.team && D.team.length) { alert('يوجد لديك فريق، يجب أن يقوم مشرف آخر بسحبه أولًا'); return; } CHOOSE = true; render(); }
   if (act === 'pull') { const r = await call('sPull', TOKEN, 'list'); if (r && r.error) { toast(r.error); return; } PULL = {list: r.list, sv: null, pick: new Set()}; render(); }
   if (act === 'pull-sv') { PULL.sv = el.dataset.sv; PULL.pick = new Set(); render(); }
   if (act === 'pull-back') { if (PULL.sv) { PULL.sv = null; PULL.pick = new Set(); } else PULL = null; render(); }
