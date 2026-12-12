@@ -70,6 +70,7 @@
   .tog.chg{outline:2px solid #e8a400;outline-offset:2px}
   .adm input.cell.chg,.adm select.cell.chg{border:2px solid #e8a400;background:#fff7e0}
   .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
+  .adm select.tabsel{min-width:140px}
   .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
   .addrow td{background:#fafbfc}
   .seg{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden}
@@ -285,7 +286,7 @@ function adminView(){
 }
 function svsView(){
   return `<div class="savebar"><button class="savebtn" id="sv-savebtn" data-act="save-svs" disabled>💾 حفظ</button><small id="sv-pend"></small></div>
-    <div class="card" style="padding:0;overflow:auto"><table class="adm" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
+    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>SV (English)</th><th>الاسم بالعربي</th><th>City</th><th>Team</th><th></th></tr></thead><tbody>
     ${(D.svAll || D.svs).map(s => `<tr class="svrow ${s.active === false ? 'off' : ''}" data-old="${esc(s.sv)}"><td><input class="cell" data-k="sv" value="${esc(s.sv)}"></td><td><input class="cell" data-k="ar" dir="rtl" value="${esc(s.ar)}"></td><td><select class="cell" data-k="city">${cityOpts(s.city || 'Jeddah')}</select></td><td>${s.team || 0}</td>
       <td class="acts"><button class="tog ${s.active === false ? '' : 'on'}" data-act="sv-tog" data-sv="${esc(s.sv)}" title="${s.active === false ? 'غير نشط' : 'نشط'}"><i></i></button><select class="mv"><option value="">نقل الفريق إلى…</option>${D.svs.filter(x => x.sv !== s.sv && (x.city || 'Jeddah') === (s.city || 'Jeddah')).map(x => opt(x.sv, x.sv, '')).join('')}</select> <button class="x" data-act="sv-del" data-old="${esc(s.sv)}">حذف</button></td></tr>`).join('')}
     <tr class="addrow"><td><input class="cell" id="n-sv" placeholder="English name"></td><td><input class="cell" id="n-ar" dir="rtl" placeholder="الاسم بالعربي"></td><td><select class="cell" id="n-city">${cityOpts('Jeddah')}</select></td><td></td><td><button class="ghost" data-act="sv-add">＋ إضافة مشرف</button></td></tr>
@@ -326,7 +327,7 @@ function prosView(){
       <td><select data-pf="sv" ${c('sv')} ${k}>${svGroupOpts(v('sv'))}</select></td>
       <td class="pname">${esc(p.name)}</td>
       <td><select data-pf="gender" ${c('gender')} ${k}>${['ولد', 'بنت'].map(x => opt(x, x, v('gender') || 'ولد')).join('')}</select></td>
-      <td><select data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
+      <td><select class="tabsel" data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
       <td class="acts"><button class="tog ${on ? 'on' : ''} ${'active' in pv ? 'chg' : ''}" data-act="pro-tog" ${k} title="${on ? 'نشط' : 'غير نشط'}"><i></i></button><button class="x" data-act="pro-del" ${k} title="حذف نهائي">✕</button></td></tr>`; }).join('');
   const man = `<div class="card pform">
       <input id="p-name" class="inp" dir="ltr" placeholder="Promoter name (English)">
@@ -471,7 +472,7 @@ function addFilters(){
     tb.tHead.appendChild(tr); applyFlt(tb);
   });
 }
-function cellText(td){ if (!td) return ''; const s = td.querySelector('select'); return (s ? ((s.options[s.selectedIndex] || {}).text || '') : td.textContent).toLowerCase(); }
+function cellText(td){ if (!td) return ''; const s = td.querySelector('select'), n = td.querySelector('input'); return (s ? ((s.options[s.selectedIndex] || {}).text || '') : n ? n.value : td.textContent).toLowerCase(); }
 function applyFlt(tb){
   const ins = [...tb.querySelectorAll('.flt-in')].filter(x => x.value.trim());
   [...tb.tBodies[0].rows].forEach(tr => { if (tr.classList.contains('addrow')) return; tr.style.display = ins.every(x => cellText(tr.cells[+x.dataset.i]).includes(x.value.trim().toLowerCase())) ? '' : 'none'; });
