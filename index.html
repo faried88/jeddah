@@ -71,6 +71,15 @@
   .adm input.cell.chg,.adm select.cell.chg{border:2px solid #e8a400;background:#fff7e0}
   .adm select{width:100%;min-width:90px;padding:5px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
   .adm select.tabsel{min-width:140px}
+  table.protbl{table-layout:fixed;width:100%;min-width:1180px}
+  table.protbl col.c-city{width:90px} table.protbl col.c-proj{width:100px} table.protbl col.c-sv{width:190px}
+  table.protbl col.c-name{width:230px} table.protbl col.c-g{width:85px} table.protbl col.c-tab{width:140px}
+  table.protbl col.c-note{width:230px} table.protbl col.c-act{width:96px}
+  table.protbl td,table.protbl th{padding:10px 6px}
+  table.protbl td.pname{white-space:normal;line-height:1.3}
+  table.protbl select,table.protbl .note{min-width:0;width:100%;box-sizing:border-box}
+  .adm input.note{padding:6px 8px;border:1px solid #d0d5dc;border-radius:8px;background:#ffffffcc;font-size:13px}
+  .adm input.note.chg{border:2px solid #e8a400;background:#fff7e0}
   .x{background:none;border:1px solid #d0d5dc;border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--bad);white-space:nowrap}
   .addrow td{background:#fafbfc}
   .seg{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden}
@@ -328,6 +337,7 @@ function prosView(){
       <td class="pname">${esc(p.name)}</td>
       <td><select data-pf="gender" ${c('gender')} ${k}>${['ولد', 'بنت'].map(x => opt(x, x, v('gender') || 'ولد')).join('')}</select></td>
       <td><select class="tabsel" data-pf="tab" ${c('tab')} ${k}>${tabSel(v('tab'))}</select></td>
+      <td><input class="note ${'note' in pv ? 'chg' : ''}" data-pf="note" ${k} dir="rtl" placeholder="ملاحظات…" value="${esc(v('note') || '')}"></td>
       <td class="acts"><button class="tog ${on ? 'on' : ''} ${'active' in pv ? 'chg' : ''}" data-act="pro-tog" ${k} title="${on ? 'نشط' : 'غير نشط'}"><i></i></button><button class="x" data-act="pro-del" ${k} title="حذف نهائي">✕</button></td></tr>`; }).join('');
   const man = `<div class="card pform">
       <input id="p-name" class="inp" dir="ltr" placeholder="Promoter name (English)">
@@ -347,7 +357,7 @@ function prosView(){
   return `<div class="tabs sub"><button class="${PMODE === 'man' ? 'on' : ''}" data-act="pmode" data-m="man">✍️ إضافة يدوية</button><button class="${PMODE === 'file' ? 'on' : ''}" data-act="pmode" data-m="file">📄 رفع ملف إكسل</button></div>
     ${PMODE === 'file' ? file : man}
     <div class="savebar"><button class="savebtn" data-act="pro-save" ${nP ? '' : 'disabled'}>💾 حفظ${nP ? ' (' + nP + ')' : ''}</button>${nP ? '<small>توجد تعديلات لم تُحفظ بعد</small>' : ''}<button class="ghost" data-act="pro-full">⬇ تنزيل القائمة كاملة</button><span class="cnt">${list.filter(p => p.active !== false).length} نشط · ${list.filter(p => p.active === false).length} غير نشط</span></div>
-    <div class="card" style="padding:0;overflow:auto"><table class="adm flt" dir="ltr"><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>النوع</th><th>Tablet #</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="card" style="padding:0;overflow:auto"><table class="adm flt protbl" dir="ltr"><colgroup>${['city', 'proj', 'sv', 'name', 'g', 'tab', 'note', 'act'].map(x => `<col class="c-${x}">`).join('')}</colgroup><thead><tr><th>City</th><th>Project</th><th>SV</th><th>Promoter</th><th>النوع</th><th>Tablet #</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function upPreview(){
   const have = new Set(D.roster.map(p => p.name.trim().toLowerCase()));
