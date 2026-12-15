@@ -115,6 +115,10 @@
   #picker{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px}
   #pk-q{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:15px}
   #pk-list{max-height:280px;overflow:auto}
+  #picker.mob{box-shadow:0 8px 40px #0005}
+  #picker.mob #pk-list{max-height:55vh}
+  #picker.mob .pk-i{padding:12px 10px;font-size:16px}
+  #picker.mob #pk-q{font-size:16px}
   .pk-i{padding:8px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
   .pk-i:hover{background:var(--pri-soft)}
   .pk-i.on{font-weight:600;color:var(--pri)}
@@ -603,9 +607,12 @@ function openPicker(s){
   const r = s.getBoundingClientRect(), few = items.length <= 8, W = Math.min(Math.max(r.width, few ? 110 : 260), innerWidth - 16), H = few ? items.length * 38 + 20 : 320;
   const box = document.createElement('div'); box.id = 'picker';
   box.innerHTML = (few ? '<input id="pk-q" style="display:none">' : '<input id="pk-q" placeholder="بحث…" autocomplete="off">') + '<div id="pk-list"></div>';
-  box.style.width = W + 'px';
-  box.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + 'px';
-  box.style.top = (innerHeight - r.bottom > H ? r.bottom + 2 : Math.max(8, r.top - H - 2)) + 'px';
+  if (MOB()) { box.className = 'mob'; box.style.width = (innerWidth - 16) + 'px'; box.style.left = '8px'; box.style.top = '10px'; }
+  else {
+    box.style.width = W + 'px';
+    box.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + 'px';
+    box.style.top = (innerHeight - r.bottom > H ? r.bottom + 2 : Math.max(8, r.top - H - 2)) + 'px';
+  }
   document.body.appendChild(box);
   const q = box.querySelector('#pk-q'), list = box.querySelector('#pk-list');
   const rank = (t, k) => { t = t.toLowerCase(); return t.startsWith(k) ? 0 : t.split(/\s+/).some(w => w.startsWith(k)) ? 1 : 2; };
@@ -616,16 +623,19 @@ function openPicker(s){
     list.innerHTML = f.slice(0, 400).map(i => `<div class="pk-i ${i.v === s.value ? 'on' : ''}" data-v="${esc(i.v)}"><span>${esc(i.t)}</span>${i.g ? `<small>${esc(i.g)}</small>` : ''}</div>`).join('') || '<div class="pk-none">لا توجد نتائج</div>';
   };
   const pick = v => { closePicker(); if (s.value !== v) { s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); } };
-  draw(); if (!few) q.focus({preventScroll: true});
+  draw(); if (!few && !MOB()) q.focus({preventScroll: true});
   q.addEventListener('input', draw);
   q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const f = list.querySelector('.pk-i'); if (f) pick(f.dataset.v); } if (ev.key === 'Escape') closePicker(); });
   list.addEventListener('click', ev => { const it = ev.target.closest('.pk-i'); if (it) { ev.preventDefault(); pick(it.dataset.v); } });
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
 }
 function outside(e){ const b = document.getElementById('picker'); if (b && !b.contains(e.target) && !e.target.closest('select')) closePicker(); }
-window.addEventListener('scroll', e => { const b = document.getElementById('picker'); if (b && !b.contains(e.target)) closePicker(); }, true);
+/** على الموبايل: القائمة ثابتة أعلى الشاشة ولا تُغلق مع لوحة المفاتيح أو التمرير */
+const MOB = () => matchMedia('(pointer:coarse)').matches || innerWidth < 700;
+const pkBusy = () => MOB() || (document.activeElement && document.activeElement.id === 'pk-q');
+window.addEventListener('scroll', e => { const b = document.getElementById('picker'); if (b && !b.contains(e.target) && !pkBusy()) closePicker(); }, true);
 function closePicker(){ const b = document.getElementById('picker'); if (b) b.remove(); document.removeEventListener('pointerdown', outside, true); }
-window.addEventListener('resize', closePicker);
+window.addEventListener('resize', () => { if (!pkBusy()) closePicker(); });
 
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-pass') document.querySelector('[data-act="login"]').click(); });
 
